@@ -61,6 +61,7 @@
 | 2026-11-26 (Thu) | [briefing_20261126.html](briefing_20261126.html) · 补录版 |
 | 2026-11-25 (Wed) | [briefing_20261125.html](briefing_20261125.html) |
 | 2026-11-24 (Tue) | [briefing_20261124.html](briefing_20261124.html) |
+| 2026-11-20 (Fri) | [briefing_20261120.html](briefing_20261120.html) · 补录版 |
 | 2026-11-23 (Mon) | [briefing_20261123.html](briefing_20261123.html) |
 | 2026-11-19 (Thu) | [briefing_20261119.html](briefing_20261119.html) |
 | 2026-11-18 (Wed) | [briefing_20261118.html](briefing_20261118.html) |
