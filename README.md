@@ -56,13 +56,14 @@
 
 | 日期 Date | 简报 Briefing |
 |-----------|--------------|
+| 2026-12-02 (Wed) | [briefing_20261202.html](briefing_20261202.html) |
 | 2026-11-30 (Mon) | [briefing_20261130.html](briefing_20261130.html) |
 | 2026-11-27 (Fri) | [briefing_20261127.html](briefing_20261127.html) · 补录版 |
 | 2026-11-26 (Thu) | [briefing_20261126.html](briefing_20261126.html) · 补录版 |
 | 2026-11-25 (Wed) | [briefing_20261125.html](briefing_20261125.html) |
 | 2026-11-24 (Tue) | [briefing_20261124.html](briefing_20261124.html) |
-| 2026-11-20 (Fri) | [briefing_20261120.html](briefing_20261120.html) · 补录版 |
 | 2026-11-23 (Mon) | [briefing_20261123.html](briefing_20261123.html) |
+| 2026-11-20 (Fri) | [briefing_20261120.html](briefing_20261120.html) · 补录版 |
 | 2026-11-19 (Thu) | [briefing_20261119.html](briefing_20261119.html) |
 | 2026-11-18 (Wed) | [briefing_20261118.html](briefing_20261118.html) |
 | 2026-11-17 (Tue) | [briefing_20261117.html](briefing_20261117.html) |
