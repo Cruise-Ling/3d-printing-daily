@@ -44,6 +44,109 @@ ENG = load_engine()
 # ---------------------------------------------------------------- 标注表
 # key = sourceLink；未标注的候选会被跳过并告警（不猜、不自动补）。
 LABELS = {
+    # ========== 2026-12-03 新增（窗口 11-28~12-02）==========
+    # 当日候选池 12 条全为 YouTube 视频主体，其中 1eNIRtNr / Qsz-gHcQFNQ 已在 12-02 批次入页（幂等跳过）。
+    # 除 1 条标题明确给出正面判断的深度评测外，其余展示/开箱/对比类均判动态档只计声量。
+    "https://www.youtube.com/watch?v=0Lk1ENAgeJk": dict(
+        sentiment="正面", topics=["quality", "usability"], dimensions=[], problems=[],
+        summary="日文频道 3DプリンターCUBE 的 K3 实机深度评测：标题明确称实测后精度与易用性「都提升了」，是对产品的正面判断。播放 9269 / 点赞 18 / 评论 4，属有效观点（非单纯展示）。",
+        trans="Creality K3 到底是怎样的 3D 打印机？实机彻底评测后发现，精度与易用性都升级了！",
+        competitor="", p0=False, kind="有效"),
+    "https://www.youtube.com/watch?v=sdV1YixhBqE": dict(
+        sentiment="中性", topics=["kliTek", "nozzle"], dimensions=[], problems=[],
+        summary="日文频道七式ガンプラ部介绍搭载 KliTek 换喷嘴系统的 K3，简介为官方与 Amazon 购买链接，属产品卖点介绍，无用户实测观点，动态档只计声量。",
+        trans="搭载换喷嘴 KliTek 的 CREALITY K3 堂堂登场!!［3D 打印机 FFF FDM 多色］。",
+        competitor="", p0=False, kind="动态"),
+    "https://www.youtube.com/watch?v=wF7j93m_ngA": dict(
+        sentiment="中性", topics=[], dimensions=[], problems=[],
+        summary="俄语频道 3D Мастерская 的 K3 测试短视频，标题与简介仅为「测试 Creality K3」及话题标签，无具体结论，动态档只计声量。播放 5369 / 点赞 77 / 评论 4。",
+        trans="测试 Creality K3 3D 打印机。#3d #3d打印机 #3d打印 #creality #crealityk3。",
+        competitor="", p0=False, kind="动态"),
+    "https://www.youtube.com/watch?v=Cua3ZKAYMyA": dict(
+        sentiment="中性", topics=["multicolor", "price"], dimensions=[], problems=[],
+        summary="Bambu Lab P3C 与 Creality K3 两款多材料新机对比，简介列出「K3 便宜 300 美元、P3C 工具头更多、6 秒换头」等客观差异，未给出倾向性结论，动态档只计声量。",
+        trans="Bambu Lab P3C vs Creality K3：新一代多材料打印机。K3 便宜 300 美元；P3C 工具头更多、6 秒换料。",
+        competitor="Bambu Lab P3C", p0=False, kind="动态"),
+    "https://www.youtube.com/watch?v=sQaPROBBquY": dict(
+        sentiment="中性", topics=["nozzle", "durability"], dimensions=[], problems=[],
+        summary="英文频道 LikeAHero 的 K3 长期使用检验视频，标题称完成 4760 次换喷嘴后的「 Reality Check」，简介为购买链接，正文观点未能提取，按规范动态档只计声量、不猜结论。播放 5526 / 点赞 50 / 评论 21。",
+        trans="4760 次换喷嘴之后……Creality K3 的现实检验。",
+        competitor="", p0=False, kind="动态"),
+    "https://www.youtube.com/watch?v=aZTF226TxRw": dict(
+        sentiment="中性", topics=[], dimensions=[], problems=[],
+        summary="additiveworks 的圣诞装饰创作展示，用 K3 打印的挂件藏有小巧思，简介为创作说明与打印文件链接，无缺陷反馈，动态档只计声量。",
+        trans="藏起冬日的秘密——我的 3D 打印圣诞挂件藏着一个小秘密！用全新的 Creality K3 打印。",
+        competitor="", p0=False, kind="动态"),
+    "https://www.youtube.com/watch?v=adgum2sFFko": dict(
+        sentiment="中性", topics=["multicolor", "nozzle"], dimensions=[], problems=[],
+        summary="泰语频道 TheBabyboom 介绍 K3 四独立喷嘴的 CMYK 多色打印，卖点为「4 卷耗材打出 25 种以上色阶」，属规格与卖点复述，动态档只计声量。播放 7469 / 点赞 41 / 评论 8。",
+        trans="打破规则！用 Creality K3 四个独立喷嘴打印 CMYK 色彩——4 卷耗材竟能打出 25 色以上？",
+        competitor="", p0=False, kind="动态"),
+    "https://www.youtube.com/watch?v=Z3Jii9p74tg": dict(
+        sentiment="中性", topics=["ecosystem"], dimensions=[], problems=[],
+        summary="日文频道 TokyoMakers 的 Creality 日本新品发布会综述：K3、SparkX i8、PIKA 与 3D 扫描器同场亮相，属新品汇总，对 K3 无单独实测结论，动态档只计声量。",
+        trans="3D 打印机新品接连发布！Creality 也推出多色打印机与 3D 扫描器｜K3、SPARKX i8、PIKA。",
+        competitor="", p0=False, kind="动态"),
+    "https://www.youtube.com/watch?v=aC_Iaq8e4aA": dict(
+        sentiment="中性", topics=["multicolor", "nozzle"], dimensions=[], problems=[],
+        summary="日文频道 3DプリンターCUBE 的 K3 上手视频（第一部分）：实机试用四个喷嘴交替多色打印，简介为操作流程说明，无好坏判断，动态档只计声量。播放 936 / 点赞 7。",
+        trans="试用 Creality K3｜四个喷嘴交替进行多色打印 第一部分。",
+        competitor="", p0=False, kind="动态"),
+    "https://www.youtube.com/watch?v=7KfM2ryLgrY": dict(
+        sentiment="中性", topics=["multicolor", "nozzle"], dimensions=[], problems=[],
+        summary="泰语频道 Make A Toy 的 K3 开箱并直接打印四色小船，简介提到首轮耗时 1 小时 52 分，属开箱试打记录、无评价结论，动态档只计声量。播放 906 / 点赞 17。",
+        trans="开箱 Creality K3 后直接打印一艘四色小船！这台机器可切换 4 个喷嘴，第一轮用时 1 小时 52 分。",
+        competitor="", p0=False, kind="动态"),
+    # ========== 2026-12-02 新增（窗口 11-29~12-02）==========
+    # 当日候选池 13 条全为视频主体、无观点；用 _k3_yt_comments_probe.py 补拉 51 条评论，
+    # 挑 3 条有明确判断的入页，另取 3 条视频主体只计声量（作评论的 parent）。
+    "https://www.youtube.com/watch?v=Qsz-gHcQFNQ": dict(
+        sentiment="中性", topics=["nozzle", "multicolor"], dimensions=[], problems=[],
+        summary="日文频道 Age of 3DP（ウノケン）的 K3 深度评测：第二代换嘴结构、废料明显减少、多色与异径喷嘴实测，标题预告会讲「实际用下来发现的 5 个注意点」。播放 1.4 万 / 点赞 99 / 评论 14，是本窗口日语区最完整的一手评测，本期只计声量。",
+        trans="【Creality K3】第二代换嘴结构彻底评测！废料大幅减少的多色与异径喷嘴，实力是真的吗？实际用下来发现的 5 个注意点。",
+        competitor="", p0=False, kind="动态"),
+    "https://www.youtube.com/watch?v=1eNIRtNr-5M": dict(
+        sentiment="中性", topics=["ecosystem"], dimensions=[], problems=[],
+        summary="FauxHammer 的 Formnext 2026 现场综述：T1 激光、K3、SparkX i8 与 HALOT X1 Max 同场亮相，属展会新品汇总，对 K3 无单独实测结论。播放 1.6 万 / 点赞 231 / 评论 95，本期只计声量，其评论区另有 2 条观点单独入库。",
+        trans="Creality 终于让我注意到它了——T1、K3、i8 与 HALOT X1 Max（Formnext 2026）。",
+        competitor="", p0=False, kind="动态"),
+    "https://www.youtube.com/watch?v=BK7dJUDdODg": dict(
+        sentiment="中性", topics=["multicolor"], dimensions=[], problems=[],
+        summary="K3 与 Snapmaker U1 的对比短片，只做了几项直观比较，未给出结论性判断。播放 1841 / 点赞 35 / 评论 11，本期只计声量；其评论区「四个是喷嘴不是工具头」一条口径质疑单独入库。",
+        trans="Creality K3 与 Snapmaker U1 的几点对比。",
+        competitor="Snapmaker U1", p0=False, kind="动态"),
+    "https://www.youtube.com/watch?v=Qsz-gHcQFNQ&lc=UgyVmNYhPyXCcr-X0z14AaABAg": dict(
+        sentiment="负面", topics=["support"],
+        dimensions=["售后服务与社区 - 售后服务", "硬件性能 - 可靠性"],
+        problems=["品牌与品控信任"],
+        summary="日语用户在 K3 深度评测下表态：首批机器果然还是有问题，直言「首批不行，真不愧是 Creality」，并转向 U1 或加钱上 P3C、等 X3C。属首发批次品控引发的信任折损，不是具体故障描述。",
+        trans="嗯……感觉选 U1 就行了，或者干脆加点钱上 P3C 吧。首批货不行，真不愧是 Creality。",
+        competitor="Snapmaker U1 / Bambu Lab P3C", p0=False),
+    "https://www.youtube.com/watch?v=1eNIRtNr-5M&lc=UgzUO-I6QH4QbQ4FoeR4AaABAg": dict(
+        sentiment="负面", topics=["slicer", "ai"],
+        dimensions=["软件与交互 - 切片软件", "硬件性能 - 多色系统"],
+        problems=["软件与配套滞后"],
+        summary="用户看 Formnext 视频两分钟就发现机器屏幕上有拼写错误，并指出同台一次发布六款同平台机型、问软件时只答「用 Gemini」——认为把 AI 当软件答案是偷懒，已对 Creality 失去期待。属软件与产品节奏层面的负面判断。",
+        trans="太「激动」了——视频看了两分钟，我就在他们的机器屏幕上看到了拼写错误。我对 Creality 基本已经放弃了。一次在台上摆六款同平台机型也让我很累。你问软件，她一提 Gemini，我就彻底失去兴趣了。AI 是锦上添花，可要是底层不好用……",
+        competitor="", p0=False),
+    "https://www.youtube.com/watch?v=BK7dJUDdODg&lc=UgxS6Hb30nAHIsXwDXR4AaABAg": dict(
+        sentiment="中性", topics=["nozzle", "kliTek"],
+        dimensions=["硬件性能 - 多色系统"],
+        problems=["宣传口径与实测落差"],
+        summary="用户在 K3 与 U1 对比短片下纠正口径：K3 那四个是喷嘴（nozzle），不是四个独立工具头（tool head），两种方案各有优劣。属对宣传表述与结构定义的澄清，不是使用问题。",
+        trans="那些不是工具头，只是喷嘴。两种方案各有优劣。",
+        competitor="Snapmaker U1", p0=False),
+    # ========== 2026-11-30 新增（窗口 11-23~11-29）==========
+    "https://www.bilibili.com/video/BV14x1WzkETj": dict(
+        sentiment="正面", topics=["kliTek", "multicolor", "nozzle"], dimensions=[], problems=[],
+        summary="B站 UP 主「真的李小新」两个月深度使用体验：四喷嘴实测约 5 秒换头、多口径混打与叠色玩法是加分项，标题以「四头换色不够用？」反问，简介明确会讲「目前不完美的地方」，但正文未给出具体缺陷，故暂不归问题点。1.4 万播放、32 条评论，是国内少见的长期使用反馈。",
+        trans="四头换色不够用？多口径混打、叠色新玩法！创想三维 K3 两个月深度使用体验。",
+        competitor="", p0=False, kind="有效"),
+    "https://www.youtube.com/watch?v=ToWj8e13KuQ": dict(
+        sentiment="中性", topics=["price"], dimensions=[], problems=[],
+        summary="海外频道 Final Picks 的五机横评：Bambu Lab P3C 与 Snapmaker U1、Creality K3、Flashforge Creator 5 Pro、Elegoo Centauri X Ultra 同台对比，结论是「P3C 在这几台里像是一台昂贵的换头机」，即把 K3 当作价格参照。属对比评测，未针对 K3 提出具体缺陷。",
+        trans="Bambu Lab P3C vs Snapmaker U1 vs Creality K3 vs Flashforge Creator 5 Pro vs Elegoo Centauri X Ultra。",
+        competitor="Bambu Lab P3C / Snapmaker U1 / Flashforge Creator 5 Pro / Elegoo Centauri X Ultra", p0=False, kind="有效"),
     # ========== 2026-11-23 新增（窗口 11-16~11-22，展示/开箱类 → 动态档只计声量）==========
     "https://www.youtube.com/watch?v=PS-lIe0EdjI": dict(
         sentiment="中性", topics=[], dimensions=[], problems=[],
