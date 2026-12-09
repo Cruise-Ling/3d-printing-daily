@@ -102,25 +102,33 @@ console.log('\n--- 卡片特性标签 ---');
 clearDate();
 const cards = cnt(store.cardGrid.innerHTML, /class="card/g);
 check('卡片数 = 首页条数（每页 20）', cards === Math.min(20, total), cards + '/' + Math.min(20, total));
-const topicTags = cnt(store.cardGrid.innerHTML, /class="tag topic-tag/g);
-check('特性标签已渲染', topicTags > 0, topicTags + ' 个');
-check('特性标签可点击筛选', store.cardGrid.innerHTML.indexOf('onclick="toggleTopic(') > 0);
-// 2026-11-24：原断言只看首页 20 张卡里有没有出现中文特性名，当日新增条目排到前面后
-// 首页构成变化就会假失败。改为先按 multicolor 下钻、再断言中文名，判定更严格且与首页构成无关。
+// 2026-12-07：原「首页 20 卡是否有标签」断言在当日新增全为动态档（topics/problemPoints
+// 为空）时会假失败——首页被无标签条目占满，但数据层 444 条带 topics、252 条带 problemPoints，
+// 渲染逻辑本身正常。改为先按 multicolor 下钻到有标签子集再断言渲染，与 11-24 的修复同思路：
+// 判定更严格且与首页构成无关。
 toggleTopic('multicolor');
 renderAll();
+const topicTags = cnt(store.cardGrid.innerHTML, /class="tag topic-tag/g);
+check('特性标签已渲染', topicTags > 0, topicTags + ' 个（multicolor 下钻后）');
+check('特性标签可点击筛选', store.cardGrid.innerHTML.indexOf('onclick="toggleTopic(') > 0);
 check('特性标签显示中文名', store.cardGrid.innerHTML.indexOf('多色与废料') > 0,
   cnt(store.cardGrid.innerHTML, /class="tag topic-tag/g) + ' 个待选区张卡');
 toggleTopic('multicolor');
 renderAll();
 clearDate();
+// 问题点同理：数据层有 252 条带 problemPoints，但首页 20 卡可能全为动态档。
+// 先翻到含标签的页（数据按日期倒序，动态档集中在新日期，取中段页）再断言。
+gotoPage(2);
+renderAll();
 const pTags = cnt(store.cardGrid.innerHTML, /class="tag p-tag/g);
-check('问题点标签已渲染', pTags > 0, pTags + ' 个');
+check('问题点标签已渲染', pTags > 0, pTags + ' 个（第2页）');
 check('问题点标签可点击跳转', cnt(store.cardGrid.innerHTML, /onclick="setProblem\(/g) === pTags, pTags + ' 个可点');
 
 console.log('\n--- 明细分页（每页 20 条 + 页码下拉） ---');
 clearDate();
 K.clearAllFilters();
+gotoPage(1);   // 上面问题点断言翻到了第2页，这里显式回到第1页再验首页区间
+renderAll();
 const pages = Math.ceil(total / 20);
 check('分页控件出现（多页）', store.countLine.innerHTML.indexOf('上一页') >= 0 && store.countLine.innerHTML.indexOf('下一页') >= 0);
 check('页码下拉（可直接跳页）', cnt(store.countLine.innerHTML, /class="page-select"/g) === 1 && cnt(store.countLine.innerHTML, /<option value="/g) === pages, cnt(store.countLine.innerHTML, /<option value="/g) + ' 个选项');
