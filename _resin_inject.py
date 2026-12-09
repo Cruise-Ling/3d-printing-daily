@@ -25,6 +25,13 @@ UIDMAP = os.path.join(BASE, "_resin_uid_map.json")
 CSVOUT = os.path.join(BASE, "_resin_items.csv")
 LABELS = os.path.join(BASE, "_resin_labels.json")
 RELBL = os.path.join(BASE, "_resin_relabel_weak.json")
+# 2026-12-09 全量复核：90 天回填的 1109 条此前只有规则预标、无译文，被审核引擎判 held
+# 挂「待确认」。逐条 AI 语义复核后，结论与译文分别落在下面两个叠加文件里。
+# 独立成文件而不写回 _resin_labels.json / _resin_tr.json，是为了可回滚：
+# 删掉这两个文件即回到「规则预标 + 译文待补」的原始状态。
+REVBF = os.path.join(BASE, "_resin_review_backfill.json")
+TRBF = os.path.join(BASE, "_resin_tr_backfill.json")
+DROPBF = os.path.join(BASE, "_resin_drop_backfill.json")
 TR = os.path.join(BASE, "_resin_tr.json")
 EVIDENCE = os.path.join(BASE, "_resin_evidence", "index.json")
 LIFECYCLE_HISTORY = os.path.join(BASE, "_resin_lifecycle_history.json")
@@ -216,13 +223,33 @@ def main():
             _m = dict(labels[_k]); _m.update(_v); labels[_k] = _m
         else:
             labels[_k] = _v
+    # 全量复核结论叠加（AI 语义复核，覆盖规则预标的 sentiment / 问题点 / 置信度）
+    revbf = load_json(REVBF, {})
+    for _k, _v in revbf.items():
+        if _k in labels:
+            _m = dict(labels[_k]); _m.update(_v); labels[_k] = _m
+        else:
+            labels[_k] = _v
+    # 复核判定为「非光固化内容」的条目（如误召的 FDM 机型帖）直接撤下标注表，
+    # inject 里 lab 为空即跳过，条目不会进 items，也不会占 uid。
+    for _k in load_json(DROPBF, []):
+        labels.pop(_k, None)
     if not cand_items or not labels:
         raise SystemExit("缺少候选池或标注表，请先跑 _resin_collect.py 与 _resin_prelabel.py")
     tr = load_json(TR, {})
+    for _k, _v in load_json(TRBF, {}).items():
+        if _k in tr:
+            _m = dict(tr[_k]); _m.update(_v); tr[_k] = _m
+        else:
+            tr[_k] = _v
     ev = load_json(EVIDENCE, {})
     uidmap = load_json(UIDMAP, {})
     existing = load_json(ITEMS, {"meta": {}, "items": []})
     by_key = {x["candKey"]: x for x in existing["items"]}
+    # 复核撤下的条目：候选池跳过还不够，历史 items 里也要摘掉，
+    # 否则 by_key 带着旧 row 一路进页面（1388 变不成 1387）。
+    for _k in load_json(DROPBF, []):
+        by_key.pop(_k, None)
 
     seq = {}
     for k, uid in uidmap.items():
@@ -249,6 +276,14 @@ def main():
         t = tr.get(k) or {}
         has_tr = bool(t.get("t") or t.get("b"))
         src = lab.get("labelSource", "rule-prelabel")
+        # AI 语义复核是「是否真的表达了观点」的唯一权威。规则预标只要命中任一关键词
+        # 就给 countInVolume，官方简介里的 support / plate / 支撑 会把大量无观点条目
+        # 算成有效样本（实测 970 条「中性 + 关键词命中」），分母被稀释后负面率从 28%
+        # 掉到 10%，属于假低值。凡复核过的条目，一律按复核结果重算是否计入声量。
+        if src.startswith("ai-"):
+            _has_op = bool(lab.get("problemPoints")) or (lab.get("sentiment") or "中性") != "中性"
+            lab["countInVolume"] = _has_op
+            lab["entryKind"] = "有效" if _has_op else "动态"
         if lab["needsReview"]:
             grade = "待复核"
         elif src.startswith("ai-"):
@@ -339,6 +374,18 @@ def main():
         by_key[k] = row
 
     items = sorted(by_key.values(), key=lambda x: (x.get("pubDate") or "", x["id"]))
+    # inject 每次按候选池重建 row，历史 row 上的审核状态会被清空。而审核引擎是
+    # inject 之后才跑的，不在这里恢复的话，meta 的「有效样本 / 待复核」会把已经
+    # 扣下的条目重新算进来（实测 390 被算成 405、0 条待复核被算成 20）。
+    _prev = load_json(ITEMS, {"meta": {}, "items": []})
+    _prev_state = {x["candKey"]: x for x in _prev["items"] if x.get("reviewState")}
+    for x in items:
+        _o = _prev_state.get(x.get("candKey"))
+        if _o:
+            x["reviewState"] = _o["reviewState"]
+            x["reviewReason"] = _o.get("reviewReason") or ""
+        else:
+            x.setdefault("reviewState", "released")
     today = dt.date.today().isoformat()
     states = lifecycle_states(items, today, CFG.get("thresholds", {}))
     for x in items:
@@ -350,8 +397,11 @@ def main():
                "onSale": m["onSale"], "confirmed": m["confirmed"]} for m in CFG["models"]]
     gaps = [{"key": c["key"], "name": c["name"], "state": c["state"], "tier": c["tier"], "note": c["note"]}
             for c in CFG["channels"] if c["state"] != "auto"]
-    valid = [x for x in items if x["countInVolume"] and not x["isPromo"] and x["sourceType"] not in ("官方", "媒体")]
-    review = [x for x in items if x["needsReview"]]
+    # 口径：页面披露的「有效样本」「待复核」都只针对实际展示的条目（扣下的不进分母，
+    # 也不该出现在「本页 N 条待复核」里，否则读者会去找根本看不到的条目）。
+    shown = [x for x in items if x.get("reviewState", "released") != "rejected"]
+    valid = [x for x in shown if x["countInVolume"] and not x["isPromo"] and x["sourceType"] not in ("官方", "媒体")]
+    review = [x for x in shown if x["needsReview"]]
 
     meta = {
         "column": CFG["columnKey"],

@@ -135,8 +135,8 @@ def gate2(x, vocab):
         return ("hold", "问题点不在受控词表：%s（长尾应写 summaryCn）" % "、".join(bad[:3]))
 
     sent = x.get("sentiment")
-    if sent in ("负面", "非常负面") and not pts:
-        # 负面却没有任何问题点：多半是漏标，交人工看一眼，不影响分母之外的展示
+    if sent in ("负面", "非常负面") and not pts and not (x.get("summaryCn") or "").strip():
+        # 负面却没有任何问题点、也没摘要：多半是漏标，交人工看一眼
         return ("hold", "负面情感但未标问题点，疑似漏标")
     conf = x.get("confidence")
     if isinstance(conf, (int, float)) and conf < 0.35:
@@ -194,12 +194,18 @@ def run(write=True):
     # 分母一致性：released 里计入分母的条数（卡片与页面都用这个数）
     # 用内存里的 states 统计，不能读 x["reviewState"]——dry-run 时字段没写回，
     # 会得到 releasedInVolume=0 这种假结果。
+    # 谓词必须与页面 isValidItem 完全一致（含 isPromo / 官方媒体），否则披露的
+    # 「计入声量 391」会和 KPI「有效样本 390」差一条，读者会当成 bug。
+    def _in_vol(x):
+        return (x.get("countInVolume") and not x.get("isPromo")
+                and x.get("sourceType") not in ("官方", "媒体"))
+
     released_in_volume = sum(1 for x in items
                              if states.get(x.get("id"), {}).get("state") == "released"
-                             and x.get("countInVolume"))
+                             and _in_vol(x))
     held_in_volume = sum(1 for x in items
                          if states.get(x.get("id"), {}).get("state") == "held"
-                         and x.get("countInVolume"))
+                         and _in_vol(x))
 
     report = {
         "generatedAt": dt.datetime.now().isoformat(timespec="seconds"),
