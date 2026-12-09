@@ -40,7 +40,7 @@ if (drawerSrc) {
 ok(!drawerErr, '导出抽屉脚本可执行', drawerErr);
 
 const CONTAINERS = ['updateBar', 'filters', 'kpis', 'sent', 'prob', 'src', 'matrix',
-  'chanShare', 'chanMatrix', 'quality', 'compete', 'channels', 'trend', 'trendCtl', 'dChips', 'exportFields', 'cards', 'foot'];
+  'chanShare', 'chanMatrix', 'quality', 'compete', 'channels', 'trend', 'trendCtl', 'dChips', 'exportFields', 'cards', 'foot', 'segTabs'];
 CONTAINERS.forEach(function (id) { ok(!!(els[id] && els[id].innerHTML.length > 0), '容器非空 ' + id); });
 
 ok(/总声量/.test(els.kpis.innerHTML), 'KPI 五卡渲染');
@@ -99,8 +99,9 @@ if (!runErr) {
   const kpiVol = (els.kpis.innerHTML.match(/<div class="k-value"[^>]*>(\d+|—)<\/div>/) || [])[1];
   ok(kpiVol === String(f.length), 'KPI 总声量与筛选结果一致', kpiVol + ' vs ' + f.length);
 
-  /* 2026-11-13 F 批：明细定位条必须真联动，不能只是画了控件 */
+  /* 2026-12-09 二次修订：默认口径改为全量样本，主口径基准随之为全量 */
   const baseN = f.length;
+  const validN = sandbox.ITEMS.filter(function (x) { return sandbox.isValidItem(x); }).length;
   sandbox.S.sentiment = '负面'; sandbox.renderAll();
   const negN = sandbox.filtered().length;
   ok(negN > 0 && negN < baseN, 'F6 情感维度联动生效', baseN + ' -> ' + negN);
@@ -109,15 +110,15 @@ if (!runErr) {
 
   sandbox.S.sentiment = 'all'; sandbox.S.ctx = 'yes'; sandbox.renderAll();
   const ctxN = sandbox.filtered().length;
-  const ctxAll = sandbox.ITEMS.filter(function (x) { return x.comparisonContext && sandbox.isValidItem(x); }).length;
-  ok(ctxN === ctxAll, 'F8 对比语境维度命中数与有效口径一致', ctxN + ' vs ' + ctxAll);
+  const ctxAll = sandbox.ITEMS.filter(function (x) { return x.comparisonContext; }).length;
+  ok(ctxN === ctxAll, 'F8 对比语境维度命中数与全量口径一致', ctxN + ' vs ' + ctxAll);
 
   sandbox.S.ctx = 'all'; sandbox.S.vol = 'no'; sandbox.S.scope = 'all'; sandbox.renderAll();
   const volN = sandbox.filtered().length;
-  ok(volN > 0 && volN + baseN === sandbox.ITEMS.length, 'F9 未计入声量 = 全量 − 有效样本', volN + '+' + baseN + ' vs ' + sandbox.ITEMS.length);
+  ok(volN > 0 && volN + validN === sandbox.ITEMS.length, 'F9 未计入声量 = 全量 − 有效样本', volN + '+' + validN + ' vs ' + sandbox.ITEMS.length);
 
-  sandbox.S.vol = 'all'; sandbox.S.scope = 'valid'; sandbox.renderAll();
-  ok(sandbox.filtered().length === baseN, 'F10 复位后回到主口径条数', sandbox.filtered().length + ' vs ' + baseN);
+  sandbox.S.vol = 'all'; sandbox.S.scope = 'all'; sandbox.renderAll();
+  ok(sandbox.filtered().length === baseN, 'F10 复位后回到全量口径条数', sandbox.filtered().length + ' vs ' + baseN);
 
   const before = f.length;
   sandbox.S.model = 'halot-mage';
@@ -141,7 +142,7 @@ if (!runErr) {
 
   /* 2026-11-17 G 批：更新历史 / 渠道结构 / 明细时间筛选 */
   // 上一段"全量口径可切换"把 scope 留在 all，先复位主口径再取基准，否则基准不可比
-  sandbox.S.scope = 'valid'; sandbox.S.model = 'all'; sandbox.renderAll();
+  sandbox.S.scope = 'all'; sandbox.S.model = 'all'; sandbox.renderAll();
   const gBase = sandbox.filtered().length;
   ok(/工作日 10:00 自动更新/.test(els.updateBar.innerHTML) && /已入库 <b>/.test(els.updateBar.innerHTML), 'G1 更新条双段时间与批次数已渲染');
   ok(/更新历史 ▾/.test(els.updateBar.innerHTML), 'G2 更新历史按钮存在');
@@ -195,5 +196,75 @@ ok(html.indexOf('通道不可用') > -1, 'X16 断流原因文案存在');
 let rdCh = false;
 try { rdCh = !!(sandbox.DATA && sandbox.DATA.channels && sandbox.DATA.channels.reddit); } catch (e) {}
 ok(rdCh, 'X17 channels.reddit 可在运行时读到');
+/* 2026-12-09 业务线一级视图（口腔/消费/行业/未归属） */
+let segC = null;
+try { segC = sandbox.segCounts(); } catch (e) {}
+ok(!!segC, 'W1 segCounts 可在运行时调用');
+if (segC) {
+  ok(segC.dental + segC.consumer + segC.industrial === segC.all,
+     'W2 三条线合计等于全量（穷尽且互斥、无条目落空）', JSON.stringify(segC));
+  let cnt = 0, prevScope = 'all';
+  try {
+    prevScope = sandbox.S.scope;
+    sandbox.S.scope = 'all';          // 放开有效样本口径，否则比对的是「valid 子集」而非全量
+    sandbox.S.seg = 'consumer';
+    cnt = sandbox.filtered().length;
+    sandbox.S.seg = 'all';
+    sandbox.S.scope = prevScope;
+  } catch (e) {}
+  ok(cnt === segC.consumer, 'W3 切到消费线后明细条数跟随（非仅换标签）', 'got=' + cnt + ' want=' + segC.consumer);
+  // 2026-12-09 二次修订：未归属不再单列，身份未判的通用帖并入消费线；
+  // 数据层仍保留 customerType=unknown，只是展示层合并。
+  let unk = 0;
+  try {
+    unk = sandbox.ITEMS.filter(function (x) { return (x.segment || 'unknown') === 'unknown'; }).length;
+  } catch (e) {}
+  ok(unk > 0 && segC.consumer >= unk, 'W4 身份未判条目已并入消费线展示', 'unknown=' + unk + ' consumer=' + segC.consumer);
+}
+ok(/seg-tab/.test(els.segTabs.innerHTML), 'W5 客户线 Tab 已渲染');
+ok(/口腔/.test(els.segTabs.innerHTML) && !/未归属/.test(els.segTabs.innerHTML), 'W6 口腔入口可见且未归属已移除');
+ok(/当前视图/.test(els.segTabs.innerHTML), 'W7 披露当前视图分母');
+
+/* 2026-12-09 渠道筛选可撤回：单选进去后必须有路回来 */
+let chMid = '', chBack = false;
+try {
+  const saveG = sandbox.S.channelGroup, saveP = sandbox.S.platform;
+  sandbox.S.channelGroup = '海外社区'; sandbox.S.platform = 'all'; sandbox.renderAll();
+  chMid = els.chanShare.innerHTML;
+  sandbox.S.channelGroup = 'all'; sandbox.renderAll();
+  chBack = !/已按渠道筛选/.test(els.chanShare.innerHTML);
+  sandbox.S.channelGroup = saveG; sandbox.S.platform = saveP; sandbox.renderAll();
+} catch (e) {}
+ok(/已按渠道筛选/.test(chMid) && /清除渠道筛选/.test(chMid), 'C4 选中渠道后出现当前条件与清除入口');
+ok(chBack, 'C5 回到全部渠道后提示消失（筛选可撤回）');
+
+/* 2026-12-09 信号维度三档必须穷尽且互斥 */
+try {
+  const sv = sandbox.ITEMS.filter(function (x) { return (x.entryKind || '动态') === '有效'; }).length;
+  const sd = sandbox.ITEMS.filter(function (x) { return x.entryKind === '需求'; }).length;
+  const sk = sandbox.ITEMS.length - sv - sd;
+  sandbox.S.signal = 'valid'; sandbox.renderAll();
+  const fv = sandbox.filtered().length;
+  sandbox.S.signal = 'demand'; sandbox.renderAll();
+  const fd = sandbox.filtered().length;
+  sandbox.S.signal = 'all'; sandbox.renderAll();
+  ok(fv === sv && fd === sd, 'G5 信号筛选命中数与数据一致', 'valid ' + fv + '/' + sv + ' demand ' + fd + '/' + sd);
+  ok(sv + sd + sk === sandbox.ITEMS.length && sk >= 0, 'G6 三档穷尽互斥（无条目落空）', sv + '+' + sd + '+' + sk);
+  ok(/信号构成/.test(els.updateBar.innerHTML), 'G7 更新条渲染信号构成');
+} catch (e) { ok(false, 'G5-G7 信号维度断言异常', String(e).slice(0, 80)); }
+
+/* 2026-12-09 入库类型：回填与本批新增必须可切分 */
+try {
+  const bf = sandbox.ITEMS.filter(function (x) { return !!x.backfill; }).length;
+  sandbox.S.intake = 'backfill'; sandbox.renderAll();
+  const fb = sandbox.filtered().length;
+  sandbox.S.intake = 'now'; sandbox.renderAll();
+  const fn = sandbox.filtered().length;
+  sandbox.S.intake = 'all'; sandbox.renderAll();
+  ok(fb === bf, 'H5 回填筛选命中数与数据一致', fb + '/' + bf);
+  ok(bf === 0 || fn + bf === sandbox.ITEMS.length, 'H6 本批新增 + 历史回填 = 全量',
+     fn + '+' + bf + ' vs ' + sandbox.ITEMS.length);
+} catch (e) { ok(false, 'H5-H6 入库类型断言异常', String(e).slice(0, 80)); }
+
 console.log('\nRUNTIME: ' + pass + ' PASS / ' + fail + ' FAIL');
 process.exit(fail ? 1 : 0);

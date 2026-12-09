@@ -1,18 +1,20 @@
 # -*- coding: utf-8 -*-
-"""光固化专栏 · Reddit 公开 RSS 通道适配器（2026-11-17 H 批接入）
+"""光固化专栏 · Reddit 通道适配器（2026-11-17 接入；2026-12-09 换主通道）
 
-背景与结论订正
---------------
-V1.1 口径把 Reddit 记为 `blocked`（2026-11-13 复测：www 搜 403、old.reddit 返回
-「Welcome to Reddit」HTML 中间页）。2026-11-17 重测发现：
+通道演进
+--------
+V1.1 口径把 Reddit 记为 `blocked`。2026-11-17 重测发现官方 `new/.rss` 可取，
+但只活了两周。**2026-12-09 实测：**
 
-  · www.reddit.com/r/<板块>/new/.rss  → HTTP 200，Atom 正文，含当日新帖与 selftext；
-  · api.reddit.com / www 的 .json 端点 → 403；
-  · search.rss 与连续多板块请求 → 频繁 429，需 12 秒以上间隔；
-  · PullPush 镜像可用但数据停在 2026-10-11，且全文匹配相关性松散，不作生产源。
+  · www.reddit.com/r/<板块>/new/.rss  → 404，返回 rss.reddit.com 空壳 feed；
+  · old.reddit.com/r/<板块>/new/.rss  → 200 但 339KB HTML 登录页；
+  · 官方 OAuth access_token        → 无凭据，且 Reddit 自 2026-10-31 起
+    不再受理任何新的公开 API 申请（2027-03 公开访问全关，转 Devvit）；
+  · api.pullpush.io                → 读超时；
+  · **arctic-shift.photon-reddit.com/api/posts/search → 200 + JSON + 当日帖**。
 
-因此本通道只走 **公开 new/.rss 新帖流**，不做搜索、不登录、不绕验证码；
-低频轮询（板块间 13 秒），429 只记错误并跳过该板块，不中断主流程。
+结论：官方路径对新项目已彻底关闭，主通道换成 Arctic Shift 公开归档镜像，
+官方 RSS 与 PullPush 降为兜底，三级降级（见 TIERS）。
 
 纪律
 ----
@@ -20,32 +22,117 @@ V1.1 口径把 Reddit 记为 `blocked`（2026-11-13 复测：www 搜 403、old.r
 2. 强语境闸门：必须同时命中 Creality 自有品牌/光固化机型与树脂工艺词，
    FDM 专有用语只在「同时出现树脂词」的对比帖里放行；
 3. 以 permalink 里的 post id 做 candKey，重跑幂等；
-4. 非官方 API，可能滞后且样本稀疏，页面必须披露采集方式。
+4. Arctic Shift 是第三方公益镜像，限流敏感（422 需退避），可能滞后；
+   降级与失败必须写进 recall/errors，页面渠道健康据此区分主通道与兜底。
 """
 import datetime as dt
 import html as html_lib
+import json
 import re
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
 BASE_HOST = "https://www.reddit.com"
-SUBS = ("resinprinting", "Creality", "3Dprinting", "FixMyPrint", "3dprinter")
+SUBS = ("resinprinting", "Creality", "3Dprinting", "FixMyPrint", "3dprinter", "dentallab")
 NS = {"a": "http://www.w3.org/2005/Atom"}
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
+import _resin_models as RM
+
 # 强语境：自有品牌 / 光固化机型
-OWN_RE = re.compile(
-    r"\bhalot\b|halot[- ]?(mage|one|sky|ray|lite|max)|\bld[- ]?00[2345]\b|"
-    r"\blsd[- ]?00[2345]\b|creality\s+(resin|光固化|sla|msla)", re.I)
-# 树脂工艺词
-RESIN_RE = re.compile(
-    r"\bresin\b|\bsla\b|\bmsla\b|\blcd\b|\bdlp\b|\bphotopolymer\b|\bfep\b|\bnfep\b|"
-    r"\bvat\b|\bcure[ds]?\b|\bcuring\b|\buv\b|\b光固化\b|\b树脂\b", re.I)
-# FDM 专属：单独出现时剔除，和树脂词共现（对比帖）则保留
+# 2026-12-09：原正则硬编码 halot|mage|one|sky|ray|lite|max，
+# 新增的 PioNext（口腔线）、HALOT-X1、X1 Neo 全部命中不到，导致 Reddit 对
+# 口腔线与 X1 系列的召回恒为 0。改为**从配置生成**，机型谱系一变自动生效。
+def _ok_hint(w):
+    """品牌提示词可用性：英文≥3 字符，中文≥2 字（「徕赛」「瑞通」只有两字，不能被长度门槛挡掉）。"""
+    w = (w or "").strip()
+    if re.search(r"[\u4e00-\u9fff]", w):
+        return len(w) >= 2
+    return len(w) >= 3
+
+
+def _build_own_re():
+    cfg = RM.load_cfg()
+    own = set(b["code"] for b in (cfg.get("brands") or []) if b.get("isOwn")) or {"creality"}
+    block = set((a or "").lower() for a in (cfg.get("modelAliasBlock") or []))
+    pats = []
+    for m in cfg.get("models") or []:
+        if (m.get("brand") or "creality") not in own:
+            continue
+        for a in [m.get("name")] + list(m.get("aliases") or []):
+            a = (a or "").strip().lower()
+            if a and a not in block:
+                pats.append(a)
+    for code, words in (cfg.get("brandHints") or {}).items():
+        if code.startswith("_") or code not in own:
+            continue
+        for w in words or []:
+            if _ok_hint(w):
+                pats.append(w.strip().lower())
+    pats = sorted(set(pats), key=len, reverse=True)
+    return re.compile(r"(?<![a-z0-9])(?:" + "|".join(re.escape(p) for p in pats)
+                      + r")(?![a-z0-9])", re.I)
+
+
+def _build_resin_re():
+    """树脂工艺词 + 口腔语境词（口腔线帖子常只说 crown/aligner 而不说 resin）。"""
+    cues = [c for c in (RM.load_cfg().get("dentalCues") or []) if c]
+    base = (r"\bresin\b|\bsla\b|\bmsla\b|\blcd\b|\bdlp\b|\bphotopolymer\b|\bfep\b|\bnfep\b|"
+            r"\bvat\b|\bcure[ds]?\b|\bcuring\b|\buv\b|光固化|树脂")
+    extra = "|".join(re.escape(c.lower()) for c in cues)
+    return re.compile(base + ("|" + extra if extra else ""), re.I)
+
+
+OWN_RE = _build_own_re()
+RESIN_RE = _build_resin_re()
+# 强光固化信号：FDM 帖的否决依据。原逻辑拿 OWN_RE 当否决依据，
+# 导致「Creality K1 with resin-like finish」这类帖因命中品牌名而被放行。
+RESIN_STRONG = re.compile(
+    r"\bhalot\b|\bpionext\b|\bsla\b|\bmsla\b|\blcd\b|\bdlp\b|"
+    r"光固化|树脂|离型膜|料槽|resin\s+(printer|printing|3d)", re.I)
+def _build_dental_cmp_re():
+    """口腔线竞品机型/品牌正则（黑格 A2D/A3D + 先临/徕赛/讯实/瑞通）。
+
+    为什么纯竞品帖也要收：GTM 要的是「服务口腔行业的设备用户反馈」，
+    只收我方会让口腔线在 Reddit 恒为 0。但**只放开口腔线竞品**，
+    消费线竞品（Elegoo/Anycubic/Phrozen）仍按原口径不收，不扩大消费线分母。
+    """
+    cfg = RM.load_cfg()
+    seg = cfg.get("segments") or {}
+    own = set(b["code"] for b in (cfg.get("brands") or []) if b.get("isOwn"))
+    by_code = {m["code"]: m for m in (cfg.get("models") or [])}
+    pats = []
+    for code in seg.get("dentalModels") or []:
+        m = by_code.get(code)
+        if not m or (m.get("brand") in own):
+            continue
+        for a in [m.get("name")] + list(m.get("aliases") or []):
+            a = (a or "").strip().lower()
+            if a:
+                pats.append(a)
+    for code in seg.get("dentalBrands") or []:
+        if code in own:
+            continue
+        for w in (cfg.get("brandHints") or {}).get(code, []) or []:
+            if _ok_hint(w):
+                pats.append(w.strip().lower())
+    pats = sorted(set(pats), key=len, reverse=True)
+    if not pats:
+        return None
+    return re.compile(r"(?<![a-z0-9])(?:" + "|".join(re.escape(p) for p in pats)
+                      + r")(?![a-z0-9])", re.I)
+
+
+DENTAL_CMP_RE = _build_dental_cmp_re()
+# 光固化专属品牌：命中即免树脂词佐证
+SLA_BRAND_RE = re.compile(r"\bhalot\b|\bpionext\b|\bld[- ]?00[2345]\b|\blsd[- ]?00[2345]\b", re.I)
+# 树脂工艺词（含口腔语境）
+# FDM 专属：单独出现且无强光固化信号时剔除，对比帖保留
 FDM_RE = re.compile(
     r"\bfdm\b|\bfilament\b|\bpla\b|\bpetg\b|\babs\b|\btpu\b|\bk1\b|\bk2\b|"
     r"\bender\b|\bkobra\b|\bbambu\b|\bhotend\b|\bextruder\b|\bnozzle\b", re.I)
@@ -55,8 +142,8 @@ TAG_RE = re.compile(r"<[^>]+>")
 
 CH_WINDOW_DAILY = 7
 CH_WINDOW_BACKFILL = 180
-PACE_SECONDS = 13.0
-MAX_SECONDS = 120
+PACE_SECONDS = 8.0
+MAX_SECONDS = 150
 
 
 def _clean(v):
@@ -67,12 +154,69 @@ def _clean(v):
     return re.sub(r"\s+", " ", s).strip()
 
 
-def _get(sub, limit):
+def _http(url, accept="application/json, text/plain, */*", timeout=25):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": accept})
+    with OPENER.open(req, timeout=timeout) as r:
+        return r.read(), r.status
+
+
+def _get_arctic(sub, limit, after_ts):
+    """Arctic Shift 公开归档镜像（主通道）。
+
+    2026-12-09 实测：200 + JSON + 当日帖，含 selftext / score / num_comments。
+    限流特征：带 query 参数或并发过高会返回 422「Timeout. Maybe slow down a bit」，
+    所以只按 subreddit + after 拉流，不做全文搜索；422 时退避重试一次。
+    """
+    qs = "subreddit=%s&limit=%d&sort=desc" % (urllib.parse.quote(sub), limit)
+    if after_ts:
+        qs += "&after=%d" % after_ts
+    url = "https://arctic-shift.photon-reddit.com/api/posts/search?" + qs
+    # 2026-12-09 实测：冷启动/突发请求会返回 502 或 422（「Timeout. Maybe slow down」），
+    # 单次重试不够——同一轮里前 3 个板块 502、后 3 个正常，属于可恢复的临时限流。
+    RETRY_CODES = (422, 429, 500, 502, 503, 504)
+    backoff = (4.0, 10.0, 18.0)
+    last = None
+    for attempt, wait in enumerate(backoff):
+        try:
+            raw, code = _http(url)
+            last = None
+            break
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code not in RETRY_CODES or attempt == len(backoff) - 1:
+                raise
+            time.sleep(wait)
+        except Exception as e:
+            last = e
+            if attempt == len(backoff) - 1:
+                raise
+            time.sleep(wait)
+    if last is not None:
+        raise last
+    d = json.loads(raw)
+    out = []
+    for p in d.get("data") or []:
+        pid = (p.get("id") or "").strip()
+        perma = p.get("permalink") or ""
+        link = ("https://www.reddit.com" + perma) if perma.startswith("/") else (p.get("url") or "")
+        if not link:
+            continue
+        ct = p.get("created_utc") or 0
+        out.append({
+            "title": (p.get("title") or "").strip(),
+            "link": link,
+            "pub": dt.datetime.utcfromtimestamp(int(ct)).strftime("%Y-%m-%d") if ct else "",
+            "author": "u/" + (p.get("author") or "unknown"),
+            "content": _clean(p.get("selftext") or ""),
+            "_id": pid,
+        })
+    return out
+
+
+def _get_rss(sub, limit, after_ts=None):
+    """官方公开 new/.rss（第一兜底）。2026-12 起多数板块 404/429，仅在 Arctic 失败时尝试。"""
     url = "%s/r/%s/new/.rss?limit=%d" % (BASE_HOST, sub, limit)
-    req = urllib.request.Request(url, headers={"User-Agent": UA,
-                                              "Accept": "application/atom+xml,application/xml"})
-    with OPENER.open(req, timeout=15) as r:
-        raw = r.read()
+    raw, _ = _http(url, accept="application/atom+xml,application/xml", timeout=15)
     root = ET.fromstring(raw)
     out = []
     for e in root.findall("a:entry", NS):
@@ -91,7 +235,59 @@ def _get(sub, limit):
         out.append({"title": (e.findtext("a:title", "", NS) or "").strip(),
                     "link": link, "pub": pub, "author": author,
                     "content": _clean(e.findtext("a:content", "", NS))})
+    if not out:
+        raise ValueError("rss 空 feed")
     return out
+
+
+def _get_pullpush(sub, limit, after_ts=None):
+    """PullPush（第二兜底）。数据可能滞后，仅在前两级都失败时尝试。"""
+    qs = "subreddit=%s&size=%d" % (urllib.parse.quote(sub), min(limit, 100))
+    if after_ts:
+        qs += "&after=%d" % after_ts
+    raw, _ = _http("https://api.pullpush.io/reddit/search/submission/?" + qs, timeout=20)
+    d = json.loads(raw)
+    out = []
+    for p in d.get("data") or []:
+        perma = p.get("permalink") or ""
+        link = ("https://www.reddit.com" + perma) if perma.startswith("/") else ""
+        if not link:
+            continue
+        ct = p.get("created_utc") or 0
+        out.append({"title": (p.get("title") or "").strip(), "link": link,
+                    "pub": dt.datetime.utcfromtimestamp(int(ct)).strftime("%Y-%m-%d") if ct else "",
+                    "author": "u/" + (p.get("author") or "unknown"),
+                    "content": _clean(p.get("selftext") or ""),
+                    "_id": (p.get("id") or "")})
+    if not out:
+        # 空数组不等于「本板块无新帖」——PullPush 数据滞后/降级时也返回 200 空壳。
+        # 当成失败上抛，避免假成功掩盖通道问题。
+        raise ValueError("pullpush 空结果")
+    return out
+
+
+TIERS = (("arctic-shift", _get_arctic), ("reddit-rss", _get_rss), ("pullpush", _get_pullpush))
+
+
+def _get(sub, limit, after_ts=None):
+    """三级降级取帖：Arctic Shift → 官方 RSS → PullPush。
+
+    返回 (rows, meta)。meta 记录**实际生效的那一级**，页面渠道健康据此区分
+    「主通道正常」与「已降级兜底」——降级本身不是故障，但必须可见。
+    """
+    fails = []
+    for name, fn in TIERS:
+        try:
+            rows = fn(sub, limit, after_ts)
+            return rows, {"source": name, "http": 200,
+                          "fallback": ("; ".join(fails) if fails else "")}
+        except urllib.error.HTTPError as e:
+            fails.append("%s: HTTP %s" % (name, e.code))
+            continue
+        except Exception as e:
+            fails.append("%s: %s" % (name, type(e).__name__))
+            continue
+    raise RuntimeError("三级通道全败 → " + "; ".join(fails))
 
 
 def _post_id(link):
@@ -118,18 +314,25 @@ def collect(cfg, ctx):
             break
         if i:
             time.sleep(PACE_SECONDS)
+        after_ts = int(dt.datetime.combine(start, dt.time.min).timestamp())
         try:
-            rows = _get(sub, 100 if not daily else 50)
-            recall.append({"layer": "reddit/rss", "term": "r/" + sub,
-                           "posts": len(rows), "topics": 200})
+            rows, meta = _get(sub, 100 if not daily else 50, after_ts)
+            recall.append({"layer": "reddit/" + meta["source"], "term": "r/" + sub,
+                           "posts": len(rows), "topics": meta["http"]})
+            if meta.get("fallback"):
+                # 降级不是故障，但必须可见：主通道挂了才轮到兜底
+                errors.append({"channel": "reddit", "sub": sub,
+                               "error": "降级至 %s（%s）" % (meta["source"], meta["fallback"])})
         except urllib.error.HTTPError as e:
             errors.append({"channel": "reddit", "sub": sub, "error": "HTTP %s" % e.code})
-            recall.append({"layer": "reddit/rss", "term": "r/" + sub,
+            recall.append({"layer": "reddit/blocked", "term": "r/" + sub,
                            "posts": 0, "topics": e.code})
             continue
         except Exception as e:
             errors.append({"channel": "reddit", "sub": sub,
-                           "error": "%s: %s" % (type(e).__name__, str(e)[:80])})
+                           "error": "%s: %s" % (type(e).__name__, str(e)[:120])})
+            recall.append({"layer": "reddit/blocked", "term": "r/" + sub,
+                           "posts": 0, "topics": "fail"})
             continue
 
         for r in rows:
@@ -141,13 +344,19 @@ def collect(cfg, ctx):
             if not pub or pub < start.isoformat():
                 stats["out_of_window"] += 1
                 continue
-            if not RESIN_RE.search(head):
+            if not RESIN_RE.search(head) and not SLA_BRAND_RE.search(head):
+                # HALOT / PioNext / LD 系列是光固化专属品牌，命中机型本身即证明语境，
+                # 不必再要求出现 resin 字样（否则「HALOT-X1 Neo review」会被误杀）。
                 stats["no_context"] += 1
                 continue
-            if not OWN_RE.search(head):
+            own_hit = bool(OWN_RE.search(head))
+            cmp_dental_hit = bool(DENTAL_CMP_RE and DENTAL_CMP_RE.search(head))
+            if not own_hit and not cmp_dental_hit:
                 stats["no_subject"] += 1
                 continue
-            if FDM_RE.search(head) and not OWN_RE.search(head):
+            if FDM_RE.search(head) and not RESIN_STRONG.search(head):
+                # 原依据是「未命中我方品牌」——但品牌名太宽（Creality K1 也命中），
+                # 改为要求强光固化信号，纯 FDM 帖一律剔除。
                 stats["no_context"] += 1
                 continue
             if PROMO_RE.search(low) or len(blob) < min_chars:
@@ -162,7 +371,7 @@ def collect(cfg, ctx):
             zh = bool(re.search(r"[\u4e00-\u9fff]", blob))
             items.append({
                 "candKey": cand,
-                "queryLayer": "reddit/rss",
+                "queryLayer": "reddit/" + meta["source"],
                 "queryTerm": "r/" + sub,
                 "topicId": _post_id(r["link"]),
                 "postId": _post_id(r["link"]),
@@ -186,7 +395,8 @@ def collect(cfg, ctx):
                 "contentKind": "图文",
                 "needsReview": True,
                 "gate": {"context": True, "subject": True, "offtopic": False,
-                         "own": bool(OWN_RE.search(head)), "competitors": comps,
+                         "own": own_hit, "competitors": comps,
+                         "dentalCompetitor": cmp_dental_hit,
                          "model": mcode},
             })
             topics[cand] = items[-1]

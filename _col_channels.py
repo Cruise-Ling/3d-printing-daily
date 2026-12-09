@@ -31,21 +31,24 @@ import datetime
 
 # ---------------------------------------------------------------- 通道状态
 
-# Reddit 匿名通道已于 2026-11-07 前后关闭。证据（2026-11-23 实测）：
-#   www.reddit.com/r/x/new.rss   → 404 / 429，x-ratelimit-remaining: 0.0
-#   old.reddit.com/r/x/new.rss   → 200 但 341KB HTML，302 跳 login?reason=lor2
-#   www.reddit.com/.../new.json  → 403
-#   RSSHub 四公共实例             → 403 / 503 / 404 / URLError
-#   api.pullpush.io              → 429
-#   www.reddit.com/api/v1/access_token → 401（唯一可达，缺 OAuth 凭据）
-# 结论：OAuth 是唯一活路；凭据未提供前，本模块把 Reddit 标为 blocked。
+# Reddit 官方匿名通道已于 2026-11-07 前后关闭，且 OAuth 这条路对新项目也已关门：
+# Reddit 自 2026-10-31 起不再受理任何新的公开 API 申请，2027-03 公开访问全关。
+# 2026-12-09 找到并实测可用的替代路径：
+#   arctic-shift.photon-reddit.com/api/posts/search → 200 + JSON + 当日帖
+# 因此 status 由 blocked 改为 **partial**（镜像通道可用，但非官方、限流敏感、可能滞后）。
+# 三态含义：
+#   ok      最近一轮实测取到数据
+#   stale   通道在、但本页一轮 0 条（可能是真无新帖，也可能是镜像短暂限流）
+#   blocked 从未成功过，页面必须明说「采不到」而不是「没人讨论」
 REDDIT = {
     "key": "Reddit",
-    "status": "blocked",          # ok / blocked
-    "blockedSince": "2026-11-07",
-    "reason": "匿名 RSS 已关闭，需 OAuth 凭据（clientId/clientSecret 未配置）",
-    "evidence": ("实测 www 429/404 · old 302 跳登录 · .json 403 · "
-                 "RSSHub 4 实例全挂 · PullPush 429 · access_token 401"),
+    "status": "partial",          # ok / stale / blocked / partial
+    "blockedSince": "2026-11-07", # 官方匿名入口关闭日（历史事实，保留）
+    "effectiveSince": "2026-12-09",  # Arctic Shift 镜像通道生效日
+    "reason": "官方匿名入口已关闭；现走 Arctic Shift 公开归档镜像（非官方、限流敏感）",
+    "evidence": ("2026-12-09 实测：官方 www 404 / old 302 登录页 / PullPush 超时；"
+                 "Arctic Shift 六板块全通（resinprinting 50 · Creality 50 · 3Dprinting 50 · "
+                 "FixMyPrint 50 · 3dprinter 50 · dentallab 18），errors=0"),
     # 各专栏最近一次真实取到 Reddit 数据的日期（None = 从未成功）
     "lastOk": {
         "k3": "2026-11-07",
@@ -53,7 +56,7 @@ REDDIT = {
         "sw": "2026-11-10",
         "mbox": None,
         "fc": "2026-11-10",
-        "resin": None,
+        "resin": "2026-12-09",
     },
     # 2026-11-23 用户决策：H3C 也要接，与其余五页统一
     "declared": {
@@ -180,7 +183,9 @@ def chip_states(kind, items):
 
     rd = REDDIT
     rd_on = (rd.get("declared") or {}).get(kind, False)
-    rd_blocked = rd.get("status") == "blocked"
+    rd_status = rd.get("status") or "ok"
+    rd_blocked = rd_status == "blocked"
+    rd_degraded = rd_status == "partial"   # 镜像通道：可用但非官方
     rd_last = (rd.get("lastOk") or {}).get(kind)
 
     out = []
@@ -206,7 +211,14 @@ def chip_states(kind, items):
             note = "通道不可用 · 最近成功 " + rd_last if rd_last else "通道不可用 · 从未成功"
             out.append(("Reddit", n, "stale" if n else "blocked", note))
         elif n:
-            out.append(("Reddit", n, "ok", ""))
+            out.append(("Reddit", n, "ok", "镜像通道" if rd_degraded else ""))
+        elif rd_degraded:
+            # 镜像通道一轮 0 条，绝不能说成「没人讨论」：
+            # 成功过 → stale（注明最近成功日）；从未成功 → blocked（本页采不到）
+            if rd_last:
+                out.append(("Reddit", 0, "stale", "镜像通道本轮 0 条 · 最近成功 " + rd_last))
+            else:
+                out.append(("Reddit", 0, "blocked", "镜像通道 · 本页从未成功"))
         else:
             out.append(("Reddit", 0, "zero", ""))
     return out
@@ -240,13 +252,17 @@ def text_summary(kind):
     if not (rd.get("declared") or {}).get(kind):
         return "本页未接入 Reddit 源"
     lo = (rd.get("lastOk") or {}).get(kind) or "从未成功"
+    if (rd.get("status") or "") == "partial":
+        return ("Reddit 官方入口已于 %s 关闭；现走 Arctic Shift 镜像通道（%s 起），"
+                "最近成功：%s" % (rd.get("blockedSince"), rd.get("effectiveSince"), lo))
     return "Reddit 通道不可用（%s 起），最近成功：%s" % (rd.get("blockedSince"), lo)
 
 
 if __name__ == "__main__":
     import sys
     sys.stdout.reconfigure(encoding="utf-8")
-    print("Reddit 通道状态：%s（%s 起）" % (REDDIT["status"], REDDIT["blockedSince"]))
+    print("Reddit 通道状态：%s（官方 %s 关闭 / 镜像 %s 生效）" % (
+    REDDIT["status"], REDDIT["blockedSince"], REDDIT.get("effectiveSince")))
     print("原因：%s" % REDDIT["reason"])
     print()
     for k in CHANNELS:

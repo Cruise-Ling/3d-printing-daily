@@ -60,7 +60,10 @@ if (data) {
   const brands = meta.brands || [], models = meta.models || [];
   const own = brands.filter(b => b.isOwn);
   ok(brands.length >= 4, '四品牌品牌表已注入', 'brands=' + brands.length);
-  ok(own.length === 1 && own[0].code === 'creality', '品牌表恰有一个我方（创想三维）');
+  // 2026-12-09：PioNext 为创想口腔线自有品牌，我方品牌由 1 个变 2 个。
+  // 断言改为「必须含 creality，且我方品牌全部 isOwn」——不能再用「恰有一个」锁死。
+  ok(own.length >= 1 && own.some(b => b.code === 'creality'),
+     '品牌表含我方品牌（创想三维）且 isOwn 标记一致');
   ok(models.length >= 20, '机型谱系 ≥20 个（四品牌同构）', 'models=' + models.length);
   ok(models.every(m => m.brand && brands.some(b => b.code === m.brand)), '每个机型都挂在已知品牌下');
   ok(models.filter(m => m.brand === 'creality').length >= 8, '我方机型 ≥8 个');
@@ -108,7 +111,12 @@ ok(/全部主体/.test(code) && /全部品牌/.test(code), 'E9 主体 / 品牌�
 ok(/id="updHist"/.test(html) && /\.upd-hist\.open/.test(html), 'G1 更新历史折叠区容器与样式存在');
 ok(/buildUpdateLog/.test(code) && /crawlDate/.test(code), 'G2 更新历史按采集入库日聚合');
 ok(!/本批 \+|口径版本 <b>V|口径说明 ↗/.test(code), 'G2b 顶部不展示当日拉取条数与口径说明');
-ok(/当日拉取/.test(code) && /当日拉取<\/span><span class="u-res"/.test(code), 'G2c 逐日拉取条数改由更新历史承载');
+ok(/当日拉取/.test(code) && /当日拉取<\/span><span class="u-tot">/.test(code) && /r\.valid/.test(code), 'G2c 逐日拉取条数与其中计入声量由更新历史承载');
+// 2026-12-03：入库构成披露（回答「采到了但为什么不计声量」）。
+// 「不是采集失败」这句是本次修复的核心语义，删掉等于退回到「0 有效新增 = 采集坏了」的误读。
+ok(/META\.intake/.test(code) && /var INTAKE/.test(code), 'G2d 页面读取 meta.intake 入库构成');
+ok(/本期入库 <b>/.test(code) && /计入声量 <b>/.test(code), 'G2e 更新条展示本期入库与计入声量');
+ok(/最近一次入库判定/.test(code) && /不是采集失败/.test(code), 'G2f 质量面板披露本批构成与「非采集失败」归因');
 ok(/工作日 10:00 自动更新/.test(code) && /已入库 <b>/.test(code), 'G3 更新条补自动更新说明与入库批次数');
 ok(/function dateOf/.test(code) && /dateMode/.test(code), 'G4 明细时间支持发布日/采集日双口径');
 ok(/id="dateFrom"/.test(code) && /id="dateTo"/.test(code), 'G5 明细时间自定义起止区间存在');
@@ -124,7 +132,67 @@ const rd = (data.items || []).filter(function(x){ return x.channel === 'reddit';
 const rdCfg = (data.meta.channels || []).filter(function(x){ return x.key === 'reddit'; })[0];
 ok(rd.length >= 2, 'H1 Reddit 条目已入库', 'count=' + rd.length);
 ok(!!rdCfg && rdCfg.state === 'partial', 'H2 Reddit 渠道状态为部分可达（非已封锁）');
-ok(rd.every(function(x){ return x.translationStatus === '已补译' && x.summaryCn; }), 'H3 Reddit 海外条目均有中文译文与摘要');
-ok(/公开 new\/\.rss/.test(data.meta.sampleDisclosure || ''), 'H4 样本披露写明 Reddit 为公开 RSS 非官方 API');
+/* 2026-12-09：90 天回填的 Reddit 条目尚未补译，不能再要求「全部有译文」。
+   改为按发布状态分级：已 released 的必须有译文；待确认的允许原文，但页面必须标「未译」。 */
+const rdRel = rd.filter(function(x){ return x.reviewState === 'released'; });
+ok(rdRel.every(function(x){ return x.translationStatus === '已补译' && x.summaryCn; }),
+   'H3 已发布的 Reddit 条目均有中文译文与摘要', 'released=' + rdRel.length);
+ok(rd.every(function(x){ return x.reviewState === 'released'
+     || (x.language === 'zh' || x.titleCn)
+     || /未译/.test(html); }), 'H3b 未译条目在页面显式标注');
+ok(/Arctic Shift/.test(data.meta.sampleDisclosure || ''), 'H4 样本披露写明 Reddit 走 Arctic Shift 归档镜像（非官方 API）');
+/* 2026-12-09 审核引擎：状态机必须落到每一条，且页面过滤逻辑必须在模板里 */
+const rvStates = ['released', 'held', 'rejected'];
+ok((data.items || []).every(function(x){ return rvStates.indexOf(x.reviewState) >= 0; }),
+   'R1 每条均有合法审核状态（released/held/rejected）');
+ok(!!(data.meta && data.meta.reviewEngine && data.meta.reviewEngine.counts),
+   'R2 meta.reviewEngine 统计已注入');
+ok(/reviewState \|\| "released"\) !== "rejected"/.test(code),
+   'R3 页面 ITEMS 过滤 rejected（纯促销/跨帖重复不进 KPI）');
+ok(/已扣下/.test(code) && /待确认/.test(code),
+   'R4 更新条披露扣下与待确认条数');
+ok(/var ITEMS_ALL/.test(code), 'R5 保留原始条数供披露（ITEMS_ALL）');
+
+/* 2026-12-09 业务线一级视图（口腔/消费/行业/未归属） */
+ok(/id="segTabs"/.test(html) && /class="seg-tabs"/.test(html), 'S1 客户线视图容器存在');
+ok(/seg:"all"/.test(code), 'S2 全局状态含 seg（默认全量）');
+ok(/S\.seg!=="all" && segOf\(x\)!==S\.seg/.test(code),
+   'S3 客户线并入全局筛选谓词（KPI/面板/明细联动）');
+ok(/SEG_DEFS=\[\["all","全量"\],\["consumer","消费"\],\["industrial","行业"\],\["dental","口腔"\]\]/.test(code),
+   'S4 三线穷尽且按 全量/消费/行业/口腔 排序');
+ok(!/\["unknown","未归属"\]/.test(code), 'S4b 未归属不再作为独立 Tab');
+ok(/SEG_MAP=\{dental:"dental",consumer:"consumer",industrial:"industrial",unknown:"consumer"\}/.test(code),
+   'S4c 身份未判的通用帖并入消费线展示');
+ok(/当前视图/.test(code) && /全量 /.test(code), 'S5 披露当前视图分母与全量对照');
+ok(/渠道健康仍为全量口径/.test(code), 'S6 明示渠道健康不随客户线变化');
+ok(/function renderSegTabs/.test(code) && /renderSegTabs\(\);/.test(code),
+   'S7 客户线视图已接入 renderAll');
+
+/* 2026-12-09 二次修订：明细与 Tab 口径必须同源，默认看全量 */
+ok(/source:"all",scope:"all",range:"all"/.test(code), 'S8 默认统计口径为全量样本（明细可见全部）');
+ok(/var save=S\.seg; S\.seg="all";/.test(code) && /var base=filtered\(\);/.test(code),
+   'S9 Tab 条数与明细同源统计（排除客户线自身条件）');
+ok(/含身份未判的通用帖/.test(code), 'S10 消费线披露含身份未判条目');
+
+/* 2026-12-09 渠道筛选必须可撤回（原先点进去出不来） */
+ok(/S\[dk\]=\(S\[dk\]===dv\)\?"all":dv/.test(code), 'C1 渠道组/站点再点一次即取消');
+ok(/data-act="chclear"/.test(code) && /S\.channelGroup="all"; S\.platform="all";/.test(code),
+   'C2 渠道筛选生效时提供「清除渠道筛选」入口');
+ok(/已按渠道筛选/.test(code), 'C3 明示当前生效的渠道筛选条件');
+
+/* 2026-12-09 信号维度：有效观点 / 需求信号 / 仅有动态 */
+ok(/dChips\("signal","信号类型"/.test(code) && /\["demand","需求信号"\]/.test(code),
+   'G1 信号类型筛选（有效观点/需求信号/仅有动态）存在');
+ok(/if\(k==="signal"\)/.test(code), 'G2 信号维度并入统一谓词 dimOK');
+ok(/信号构成 /.test(code), 'G3 更新条披露信号构成');
+ok(/需求信号=提问/.test(code), 'G4 明示需求信号定义与分母关系');
+
+/* 2026-12-09 90 天回填：历史批次必须与当日新增可区分 */
+ok(/dChips\("intake","入库类型"/.test(code) && /\["backfill","历史回填（90天）"\]/.test(code),
+   'H1 入库类型筛选（本批新增/历史回填）存在');
+ok(/if\(k==="intake"\)/.test(code), 'H2 入库类型并入统一谓词 dimOK');
+ok(/历史回填 <b>/.test(code), 'H3 更新条披露回填条数与窗口');
+ok(/趋势与「新增」口径需剔除回填条目后再看/.test(code), 'H4 明示回填不能读成口碑变化');
+
 console.log('\nVERIFY: ' + pass + ' PASS / ' + fail + ' FAIL');
 process.exit(fail ? 1 : 0);

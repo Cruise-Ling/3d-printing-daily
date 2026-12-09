@@ -35,6 +35,21 @@ a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
 .update-bar .ub-dot{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:#3fb950}
 .update-bar .ub-main{color:#e6edf3;font-weight:600}
 .update-bar .ub-sep{width:1px;height:12px;background:#30363d}
+/* 业务线一级视图（2026-12-09）：口腔/消费/行业/未归属 */
+.seg-tabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.seg-tab{display:flex;align-items:center;gap:7px;background:#161b22;border:1px solid #21262d;border-radius:8px;padding:7px 12px;font-size:12.5px;color:#8b949e;cursor:pointer;font-family:inherit;transition:border-color .15s,color .15s}
+.seg-tab:hover{border-color:#30363d;color:#c9d1d9}
+.seg-tab.on{background:rgba(31,111,235,.13);border-color:#1f6feb;color:#e6edf3}
+.seg-tab.dental.on{background:rgba(210,153,34,.14);border-color:#d29922}
+.seg-tab .n{font-size:11.5px;line-height:1;color:#8b949e;background:#21262d;border-radius:9px;padding:3px 7px;min-width:18px;text-align:center}
+.seg-tab.on .n{background:rgba(31,111,235,.25);color:#79c0ff}
+.seg-tab.dental.on .n{background:rgba(210,153,34,.25);color:#e3b341}
+.seg-hint{font-size:11.5px;color:#6e7681;margin-left:auto}
+/* 渠道筛选生效提示（2026-12-09）：点进去必须有路回来 */
+.ch-active{display:flex;align-items:center;gap:10px;background:rgba(31,111,235,.10);border:1px solid rgba(31,111,235,.45);border-radius:7px;padding:6px 10px;margin:0 0 10px;font-size:12px;color:#c9d1d9}
+.ch-active b{color:#79c0ff}
+.ch-clear{margin-left:auto;background:#21262d;border:1px solid #30363d;color:#c9d1d9;border-radius:6px;padding:3px 9px;font-size:11.5px;cursor:pointer;font-family:inherit}
+.ch-clear:hover{border-color:#8b949e;color:#e6edf3}
 .update-bar .ub-add{background:#0d2818;color:#3fb950;border-radius:9px;padding:1px 8px;font-variant-numeric:tabular-nums}
 .update-bar .ub-btn{margin-left:auto;font-family:inherit;font-size:12px;color:#c9d1d9;background:transparent;border:1px solid #30363d;border-radius:6px;padding:3px 10px;cursor:pointer;text-decoration:none}
 .update-bar .ub-btn:hover{border-color:#58a6ff;color:#58a6ff;text-decoration:none}
@@ -46,7 +61,7 @@ a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
 .upd-row.upd-head{color:#6e7681;font-size:11px;border-bottom:1px solid #30363d;padding-bottom:5px}
 .upd-row .u-time{flex:0 0 112px;color:#c9d1d9;font-variant-numeric:tabular-nums}
 .upd-row .u-add{flex:0 0 56px;color:#3fb950;font-variant-numeric:tabular-nums}
-.upd-row .u-tot{flex:0 0 90px;color:#6e7681;font-variant-numeric:tabular-nums}
+.upd-row .u-tot{flex:0 0 96px;color:#6e7681;font-variant-numeric:tabular-nums}
 .upd-row .u-res{flex:1}
 .upd-row.cur .u-time{color:#58a6ff;font-weight:600}
 /* 分区与卡片：K3 sec-title（蓝竖条） + panel h3 .note */
@@ -305,6 +320,8 @@ __RESIN_NAV__
   <div class="update-bar" id="updateBar"></div>
   <div class="upd-hist" id="updHist"></div>
 
+  <div class="seg-tabs" id="segTabs"></div>
+
   <div class="kpi-row" id="kpis"></div>
 
   <div class="filters" id="filters"></div>
@@ -345,14 +362,30 @@ __RESIN_NAV__
 </div>
 <script>
 var DATA = __RESIN_DATA__;
-var ITEMS = DATA.items || [];
+var ITEMS_ALL = DATA.items || [];
+/* 审核引擎（2026-12-09）：rejected（纯促销 / 跨帖重复）不进页面与 KPI。
+   held 仍保留展示并标「待确认」，但不计入情感分母（由 countInVolume 控制），
+   避免「审核通过但译文没补」的半成品混进结论。原始条数留在 ITEMS_ALL 供披露。 */
+var ITEMS = ITEMS_ALL.filter(function(x){ return (x.reviewState || "released") !== "rejected"; });
+var REJECTED_N = ITEMS_ALL.length - ITEMS.length;
+var HELD_N = ITEMS_ALL.filter(function(x){ return x.reviewState === "held"; }).length;
 var META = DATA.meta || {};
-var S = {subject:"all",brand:"all",model:"all",region:"all",source:"all",scope:"valid",range:"all",q:"",problem:"",trend:"month",bucket:"",fields:{},
-         sentiment:"all",life:"all",ctx:"all",p0:"all",vol:"all",
+// 入库构成：最近一批「采到多少 / 多少计入声量 / 其余按什么剔除」。
+// 只做展示，不参与任何分母；缺失时（老数据）相关片段整体不渲染。
+var INTAKE = META.intake || null;
+var S = {subject:"all",brand:"all",model:"all",region:"all",source:"all",scope:"all",range:"all",q:"",problem:"",trend:"month",bucket:"",fields:{},
+         sentiment:"all",life:"all",ctx:"all",p0:"all",vol:"all",signal:"all",intake:"all",
+         /* 信号维度（2026-12-09）：有效观点 / 需求信号 / 仅有动态。与情感、问题点正交 */
+         signal:"all",
+         /* 入库类型（2026-12-09）：本批新增 / 历史回填。回填是补覆盖，不能算作口碑变化 */
+         intake:"all",
          /* 渠道结构：一级渠道组 / 二级站点，来自渠道来源占比图例与站点行，全局联动 */
          channelGroup:"all",platform:"all",
          /* 明细时间筛选：dateMode 决定按发布日还是采集日；自定义区间优先于 range 预设 */
-         dateMode:"published",dateFrom:"",dateTo:""};
+         dateMode:"published",dateFrom:"",dateTo:"",
+         /* 2026-12-09 业务线视图：all 全量 / dental 口腔 / consumer 消费 / industrial 行业 / unknown 未归属。
+            作为一级视图而非普通筛选项——三条线的问题集与竞品集不同，切换是换框架不是过滤列表。 */
+         seg:"all"};
 var EXPORT_FIELDS = [["id","记录编号"],["brand","品牌"],["modelName","机型"],["platform","平台"],["region","区域"],["pubDate","发布时间"],["sentiment","情感"],["problemPoints","问题点"],["isP0","P0"],["sourceType","信源"],["heat","互动量"],["reviewGrade","复核状态"],["lifecycle","生命周期"],["titleCn","标题中译"],["summaryCn","中文摘要"],["screenshot","证据存档"],["reviewNote","复核依据"],["sourceLink","原文链接"],["originalText","原文"]];
 EXPORT_FIELDS.forEach(function(f){ S.fields[f[0]] = true; });
 
@@ -394,6 +427,15 @@ function dimOK(x,k,v){
   if(k==="ctx") return v==="yes" ? !!x.comparisonContext : !x.comparisonContext;
   if(k==="p0") return v==="yes" ? !!x.isP0 : !x.isP0;
   if(k==="vol") return v==="no" ? !isValidItem(x) : isValidItem(x);
+  // 信号维度：有效观点文件 / 需求信号（提问·求推荐·购买咨询）/ 其余动态
+  if(k==="intake") return v==="backfill" ? !!x.backfill : (v==="now" ? !x.backfill : true);
+  if(k==="signal"){
+    var ek=x.entryKind||"动态";
+    if(v==="valid") return ek==="有效";
+    if(v==="demand") return ek==="需求";
+    if(v==="dyn") return ek!=="有效" && ek!=="需求";
+    return true;
+  }
   if(k==="problem"){
     if(v==="__none__") return !arr(x.problemPoints).length;
     return arr(x.problemPoints).indexOf(v)>=0;
@@ -408,6 +450,7 @@ function dateOf(x){
                                    : String(x.pubDate||"").slice(0,10);
 }
 function match(x){
+  if(S.seg!=="all" && segOf(x)!==S.seg) return false;
   if(S.subject!=="all" && subjOf(x)!==S.subject) return false;
   if(S.brand!=="all" && (x.brand||"__none__")!==S.brand) return false;
   if(S.model!=="all" && (x.model||"__none__")!==S.model) return false;
@@ -421,6 +464,8 @@ function match(x){
   if(!dimOK(x,"ctx",S.ctx)) return false;
   if(!dimOK(x,"p0",S.p0)) return false;
   if(!dimOK(x,"vol",S.vol)) return false;
+  if(!dimOK(x,"signal",S.signal)) return false;
+  if(!dimOK(x,"intake",S.intake)) return false;
   if(S.bucket && bucketKey(x.pubDate)!==S.bucket) return false;
   if(S.range!=="all"){
     var d=new Date(x.pubDate), lim=new Date(META.refDate||new Date().toISOString().slice(0,10));
@@ -458,7 +503,8 @@ function buildUpdateLog(){
     var rows=ITEMS.filter(function(x){ return String(x.crawlDate||"").slice(0,10)===d; });
     var kinds=countBy(rows,function(x){return x.batchKind||"daily";});
     var top=sorted(kinds).map(function(k){return (notes[k]||k)+" "+kinds[k];}).join(" / ");
-    return {date:d, add:counts[d], note:top};
+    var v=rows.filter(function(x){return x.countInVolume&&!x.isPromo&&x.sourceType!=="官方"&&x.sourceType!=="媒体";}).length;
+    return {date:d, add:counts[d], valid:v, note:top};
   });
 }
 var updOpen=false;
@@ -467,6 +513,17 @@ function renderUpdate(){
   var el=document.getElementById("updateBar");
   var kinds=countBy(ITEMS,function(x){return x.contentKind||"其他";});
   var parts=Object.keys(kinds).map(function(k){return k+" "+kinds[k];});
+  /* 信号构成：有效观点 / 需求信号 / 其余动态。三者穷尽且互斥。 */
+  var sigK=countBy(ITEMS,function(x){
+    var e=x.entryKind||"动态";
+    return e==="有效"?"有效观点":(e==="需求"?"需求信号":"动态");
+  });
+  var sigs=["有效观点","需求信号","动态"].map(function(k){return k+" "+(sigK[k]||0);});
+  /* 页内口径：与「信号构成」同源，避免出现「有效观点 66 / 有效样本 86」这种数字打架 */
+  var validInPage=ITEMS.filter(isValidItem).length;
+  /* 回填披露：一次回填不能读成口碑暴涨，必须在更新条上明说 */
+  var BACKFILL_N=ITEMS.filter(function(x){return x.backfill;}).length;
+  var BACKFILL_DAYS=(function(){ var d=0; ITEMS.forEach(function(x){ if(x.backfill&&x.backfillDays) d=Math.max(d,x.backfillDays); }); return d||90; })();
   var pend=Number(META.needsReviewItems||0);
   var fetched=String(META.fetchedAt||"—"), hhmm=fetched.length>10?fetched.slice(11,19):"—";
   var log=buildUpdateLog();
@@ -476,9 +533,16 @@ function renderUpdate(){
     '<span class="ub-sep"></span><span>抓取于 <b>'+esc(hhmm)+'</b></span>'+
     '<span class="ub-sep"></span><span>内容截至 <b>'+esc(META.dataThrough||"—")+'</b></span>'+
     '<span class="ub-sep"></span><span>工作日 10:00 自动更新</span>'+
-    '<span class="ub-sep"></span><span>累计 <b>'+ITEMS.length+'</b> 条</span>'+
+    '<span class="ub-sep"></span><span>累计 <b>'+ITEMS.length+'</b> 条（全量可展示）</span>'+
+    (REJECTED_N||HELD_N?'<span class="ub-sep"></span><span title="已扣下 = 纯促销 / 跨帖重复 / 纯 FDM；待确认 = 规则预标、尚未 AI 逐条复核（90 天回填批次占多数）。待确认条目仅供覆盖参考，不能直接作为洞察结论。">'+
+      '审核 <b>'+ITEMS.length+'</b> 可发布 / <b>'+HELD_N+'</b> 待确认（规则预标未复核）/ <b>'+REJECTED_N+'</b> 已扣下</span>':'')+
     '<span class="ub-sep"></span><span class="kind-note">载体构成 '+(parts.join(" / ")||"—")+'</span>'+
-    '<span class="ub-sep"></span><span>有效样本 <b>'+esc(META.validItems||0)+'</b> 条</span>'+
+    '<span class="ub-sep"></span><span class="kind-note" title="有效观点=有明确评价（进情感分母）；需求信号=提问/求推荐/购买咨询（不进分母但在页可查）；其余为教程·对比·晒图">'+
+      '信号构成 '+sigs.join(" / ")+'</span>'+
+    (BACKFILL_N?'<span class="ub-sep"></span><span class="kind-note" title="2026-12-09 起对口腔线与行业线做 90 天定向回填，补的是覆盖不是当日口碑。趋势与「新增」口径需剔除回填条目后再看">'+
+      '历史回填 <b>'+BACKFILL_N+'</b> 条（近 '+BACKFILL_DAYS+' 天）</span>':'')+
+    '<span class="ub-sep"></span><span title="计入声量 = 本页展示中、有明确观点表达的条目（命中问题点 / 情感非中性 / P0），是情感与负面率的分母。教程、对比、晒图、咨询类可查但不计分母">其中计入声量 <b>'+validInPage+'</b> 条</span>'+
+    (INTAKE?'<span class="ub-sep"></span><span>本期入库 <b>'+INTAKE.total+'</b> 条 · 计入声量 <b>'+INTAKE.valid+'</b> 条</span>':'')+
     '<span class="ub-sep"></span><span>已入库 <b>'+log.length+'</b> 个批次</span>'+
     '<button class="ub-btn" onclick="toggleUpd()">'+(updOpen?'收起历史 ▲':'更新历史 ▾')+'</button>';
   var hist=document.getElementById("updHist");
@@ -486,13 +550,14 @@ function renderUpdate(){
     if(!updOpen){ hist.className="upd-hist"; hist.innerHTML=""; }
     else{
       hist.className="upd-hist open";
-      hist.innerHTML='<div class="upd-row upd-head"><span class="u-time">入库日</span><span class="u-add">当日拉取</span><span class="u-res">批次构成</span></div>'+
+      hist.innerHTML='<div class="upd-row upd-head"><span class="u-time">入库日</span><span class="u-add">当日拉取</span><span class="u-tot">其中计入声量</span><span class="u-res">批次构成</span></div>'+
         log.slice(0,12).map(function(r,i){
         return '<div class="upd-row'+(i===0?' cur':'')+'"><span class="u-time">'+esc(r.date)+(i===0?'（最新）':'')+'</span>'+
           '<span class="u-add">+'+r.add+'</span>'+
+          '<span class="u-tot">'+r.valid+'</span>'+
           '<span class="u-res">'+esc(r.note||"常规增量")+'</span></div>';
       }).join("")+
-        '<div class="foldrow">口径：按<b>采集入库日（crawlDate）</b>聚合，与明细「按采集日」同一字段。<b>顶部只显示累计与批次数，逐日拉取条数见本表</b>。<b>无入库的日期不显示行</b> —— 那是「当天没有批次」，不是「0 条」。<b>回填批次与日更批次混在同一时间轴</b>，且稀疏渠道入库日 ≠ 发布日，解读时须注意。本页 '+ITEMS.length+' 条来自 '+log.length+' 个入库批次。</div>';
+        '<div class="foldrow">口径：按<b>采集入库日（crawlDate）</b>聚合，与明细「按采集日」同一字段。<b>顶部只显示累计与批次数，逐日拉取条数见本表</b>。<b>无入库的日期不显示行</b> —— 那是「当天没有批次」，不是「0 条」。<b>回填批次与日更批次混在同一时间轴</b>，且稀疏渠道入库日 ≠ 发布日，解读时须注意。本页 '+ITEMS.length+' 条来自 '+log.length+' 个入库批次。<b>「其中计入声量」为 0 不代表采集失败</b>：可能是本批内容为教程 / 竞品 / 导购 / 泛评论，按口径剔除，剔除构成见「质量与趋势 → 样本质量与去噪」。</div>';
     }
   }
   document.getElementById("subTitle").textContent=
@@ -606,6 +671,8 @@ function renderDetailBar(){
   h+=dChips("ctx","对比语境",[["all","全部"],["yes","是"],["no","否"]]);
   h+=dChips("p0","P0",[["all","全部"],["yes","仅 P0"]]);
   h+=dChips("vol","声量口径",[["all","全部"],["no","仅未计入声量"]]);
+  h+=dChips("signal","信号类型",[["all","全部"],["valid","有效观点"],["demand","需求信号"],["dyn","仅有动态"]]);
+  h+=dChips("intake","入库类型",[["all","全部"],["now","本批新增"],["backfill","历史回填（90天）"]]);
   el.innerHTML=h;
   // 顶部检索与明细检索是同一个状态，两处输入框互相同步，不新建第二套关键词
   var dq=document.getElementById("dq");
@@ -633,6 +700,10 @@ function renderDetailBar(){
 function renderKPI(){
   var f=filtered(), all=ITEMS.filter(function(x){ return match(x); });
   var v=f.length;
+  /* 负面占比的分母必须是有效样本：全量里混着教程/对比/晒图，会把负面率稀释成假低值。 */
+  var vf=f.filter(isValidItem);
+  var vvf=vf.length;
+  var vneg=vf.filter(function(x){return x.sentiment==="负面"||x.sentiment==="非常负面";}).length;
   var neg=f.filter(function(x){return x.sentiment==="负面"||x.sentiment==="非常负面";}).length;
   var p0=f.filter(function(x){return x.isP0;}).length;
   var allNeg=all.filter(function(x){return x.sentiment==="负面"||x.sentiment==="非常负面";}).length;
@@ -651,7 +722,7 @@ function renderKPI(){
   var nCmpMent=ctx.length;
   var boxes=[
     ["总声量",v,"当前筛选 · "+(S.scope==="valid"?"有效样本":"全量样本")+" · 我方 "+own.length+" / 竞品 "+cmpItems.length],
-    ["负面占比",v>0?pct(neg,v):"—","负面+非常负面 "+neg+" / "+v+(v>0?" · 全量对照 "+pct(allNeg,all.length):"")],
+    ["负面占比",vvf>0?pct(vneg,vvf):"—","负面+非常负面 "+vneg+" / "+vvf+" 有效样本"+(v>vvf?" · 全量对照 "+pct(neg,v):"")],
     ["P0 风险",p0,"按书面规则判定 · 仅标记留痕，不做自动触达"],
     ["机型覆盖",nModel+" / "+pool.length,nBrand+" 个品牌有数据 · 机型归属按词边界匹配"],
     ["竞品样本",cmpItems.length,"对比语境 "+nCmpMent+" 条点名 "+nCmpBrand+" 个竞品机型 · 水位表见「竞品口碑水位」"]
@@ -663,10 +734,11 @@ function renderKPI(){
 }
 
 function renderSent(){
-  var f=filtered(), m=countBy(f,function(x){return x.sentiment||"中性";});
+  /* 情感结构按有效样本铺满：无观点条目全为中性，混进来会让「中性」虚高、结构失真。 */
+  var fAll=filtered(), f=fAll.filter(isValidItem), m=countBy(f,function(x){return x.sentiment||"中性";});
   var order=[["非常负面","#f85149"],["负面","#d29922"],["中性","#6e7681"],["正面","#3fb950"],["非常正面","#2ea043"]];
   var den=document.getElementById("denSent");
-  if(den) den.innerHTML="分母 = <b>"+(S.scope==="valid"?"有效样本":"全量样本")+"</b> "+f.length+" 条 · 五档按占比铺满";
+  if(den) den.innerHTML="分母 = <b>有效样本</b> "+f.length+" 条"+(fAll.length!==f.length?"（当前筛选全集 "+fAll.length+" 条，差集为无观点条目）":"")+" · 五档按占比铺满";
   if(!f.length){ document.getElementById("sent").innerHTML=empty("当前筛选无样本，情感结构显示「—」而非 0.0%（空白 ≠ 无负面）"); return; }
   var total=f.length;
   var bar=order.map(function(o){
@@ -855,7 +927,12 @@ function renderChanShare(){
   foot+='<div class="foldrow"><b style="color:#d29922">口径警示</b>：本页 '+ITEMS.length+' 条中海外视频 '+((gc["海外视频"]||0))+' 条、海外占比 '+
     pct(ITEMS.filter(function(x){return x.region==="海外";}).length,ITEMS.length)+'，渠道集中度反映<b>我们的采集能力</b>，不等于用户真实分布，禁止据此外推产品口碑；'+
     'YouTube 评论按所属平台（YouTube）计入，不单列为独立渠道。</div>';
-  document.getElementById("chanShare").innerHTML=
+  var active=(S.channelGroup!=="all"||S.platform!=="all");
+  var activeBar=active
+    ? '<div class="ch-active">已按渠道筛选：<b>'+esc((S.channelGroup!=="all"?S.channelGroup:"全部渠道组")+" / "+(S.platform!=="all"?S.platform:"全部站点"))+'</b>'+
+      '<button type="button" class="ch-clear" data-act="chclear">清除渠道筛选 ✕</button></div>'
+    : '';
+  document.getElementById("chanShare").innerHTML=activeBar+
     (total?'<div class="stack">'+bar+'</div><div class="stack-legend">'+legend+'</div>':empty("当前筛选无样本，渠道占比显示「—」"))+
     '<div style="margin-top:14px;padding-top:12px;border-top:1px solid #1c2128"></div>'+rows+foot;
 }
@@ -991,10 +1068,14 @@ function renderCards(){
       (x.isPromo?'<span class="chip g-mid" title="官方公告 / 活动 / 联盟带货，不计入声量">低信号投放</span>':"")+
       '</div>';
     var src='<div class="c-src">'+esc(x.platform||"—")+' · '+esc(x.region||"—")+' · 发布 '+esc(x.pubDate||"—")+
-      (x.batchKind==="backfill"?' · 历史回填':"")+' · 置信 '+Number(x.confidence||0).toFixed(2)+'</div>';
+      (x.backfill?' · 历史回填'+(x.backfillDays?"（近"+x.backfillDays+"天）":""):"")+' · 置信 '+Number(x.confidence||0).toFixed(2)+'</div>';
     var ttl=x.titleCn||x.title||"", sum=x.summaryCn||"";
+    /* 未译标（2026-12-09）：90 天回填的 Reddit 原文尚未翻译，必须显式标出来，
+       否则读者会把英文原文当成「已整理的中文结论」。 */
+    var untrans=(x.language&&x.language!=="zh"&&!x.titleCn)
+      ? '<span class="chip g-mid" title="该条来自历史回填，尚未补中文译文，暂以原文呈现">未译</span>' : "";
     var body='<div class="c-sum">'+
-      (ttl?'<div style="font-weight:600;margin-bottom:4px">'+esc(ttl)+'</div>':"")+
+      (ttl?'<div style="font-weight:600;margin-bottom:4px">'+untrans+esc(ttl)+'</div>':"")+
       (sum?esc(sum):(ttl?"":"(无标题)"))+'</div>';
     var quote=x.originalText
       ? '<div class="c-quote">原文：'+esc(x.originalText.length>170?x.originalText.slice(0,170)+"…":x.originalText)+'</div>'
@@ -1026,13 +1107,57 @@ function renderFoot(){
     "9. <b>机型归属</b>按「词边界正则 + 最长匹配优先」判定，禁用 one / max / ray / mage 等裸通用词作别名（V1.1 用子串匹配时 MAGE 命中 image、RAY 命中 gray，30 条中 5 条错归属，占 17%）。<br>"+
     "10. <b>多品牌口径</b>：创想三维为「我方」，Elegoo / Anycubic / Phrozen 为「竞品」；「对比语境」按<b>文本双向命中</b>判定（一条样本同时出现我方与竞品机型即计入，不看该条最终归给谁——机型归属是单赢家，只看归属会让对比语境恒为 0），分母是当前筛选的对比语境样本数；「竞品水位」分母是竞品自有样本，两者分母不同，禁止交叉推导；竞品样本 &lt;3 条时负面占比显示「—」。<br>"+
     "11. 渠道实况（2026-11-13 复测）：Creality 官方论坛 Discourse、YouTube API、Bilibili（warmup+Referer）、什么值得买（分类页列表+正文）为自动可达；Reddit 返回 “Welcome to Reddit” HTML 中间页（非 Atom feed），判定不可程序化采集；小红书 / 抖音 / 知乎 / 微博 / 贴吧 为登录墙；电商评价需商业数据源。渠道缺口如实列在「渠道覆盖」面板，不做虚假覆盖。<br>"+
-    "12. 稀疏渠道（Bilibili / 什么值得买）按长窗口滚动召回（B站 120 天、值得买 180 天），靠 seen 差集保证不重复入库，因此「入库日 ≠ 发布日」；密集渠道（论坛 / YouTube）按 3 天日更窗口。<br>"+
+    "12. 稀疏渠道（Bilibili / 什么值得买）按长窗口滚动召回（B站 120 天、值得买 180 天），靠 seen 差集保证不重复入库，因此「入库日 ≠ 发布日」；论坛 / YouTube 日更窗口 <b>14 天</b>（2026-12-03 由 3 天放宽：3 天窗口下论坛连续多轮 0 命中，长尾帖全被 out_of_window 丢弃）。<br>"+
     "13. 生命周期按入库批次记账，需 ≥2 个日更批次才会出现「持续存在 / 已改善」；人工可在标注表改判「已闭环」。<br>"+
     "<span class='mini'>数据合规：仅公开内容、保留原文直链与原文存档、不展示用户个人身份信息。口径说明文档：_docs/光固化专栏_指标口径说明_V1.2.md</span>";
 }
 
+/* ===== 业务线一级视图（2026-12-09） =====
+   三条线不在同一维度：口腔 vs 通用是产品线（设备不同，机型可判），
+   消费 vs 行业是客户身份（设备完全相同，只能靠语境判）。
+   所以「未归属」不是缺陷——它是拒绝假精确的结果，必须真实存在并单独可见。 */
+/* 2026-12-09 二次修订：去掉「未归属」Tab，改为三线穷尽互斥。
+   消费与行业共用同一批设备（X1 Max / X1 / NEO），身份只能靠语境判；
+   语境缺失的通用帖默认并入消费线展示——数据层仍保留 customerType=unknown 原值，
+   只是展示层不再单列，避免出现「点了空白页」。
+   顺序按 GTM 的主战场排：消费 → 行业 → 口腔。 */
+var SEG_DEFS=[["all","全量"],["consumer","消费"],["industrial","行业"],["dental","口腔"]];
+var SEG_MAP={dental:"dental",consumer:"consumer",industrial:"industrial",unknown:"consumer"};
+function segOf(x){ return SEG_MAP[x.segment||"unknown"]||"consumer"; }
+function segCounts(){
+  /* 口径必须与明细同源：临时把客户线自身放开，其余筛选与统计口径照旧生效。
+     否则会出现「Tab 说 283 / 明细给 70」这种数字打架（2026-12-09 踩过）。 */
+  var save=S.seg; S.seg="all";
+  var base=filtered();
+  S.seg=save;
+  var c={all:base.length,consumer:0,industrial:0,dental:0};
+  base.forEach(function(x){ var k=segOf(x); c[k]=(c[k]||0)+1; });
+  return c;
+}
+function renderSegTabs(){
+  var el=document.getElementById("segTabs"); if(!el) return;
+  var c=segCounts(), cur=c[S.seg]||0;
+  var scopeLab=(S.scope==="valid"?"有效样本":"全量样本");
+  var hint=(S.seg==="all"?"当前视图：全量 "+c.all+" 条":
+     "当前视图："+SEG_DEFS.filter(function(d){return d[0]===S.seg;})[0][1]+" "+cur+" 条 / 全量 "+c.all+" 条")+
+    ' · 口径：'+scopeLab+'（与明细条数一致）· 切客户线后 KPI 与面板分母重算，渠道健康仍为全量口径';
+  if(S.seg==="consumer"){
+    // 消费线含「身份未判」的通用帖：设备与行业线完全相同，只能靠语境判身份，
+    // 语境缺失时默认归消费展示，数据层仍保留原始 customerType。
+    hint+=' · 含身份未判的通用帖（与行业线设备相同，默认归此）';
+  }
+  el.innerHTML=SEG_DEFS.map(function(d){
+    var on=S.seg===d[0];
+    var cls="seg-tab"+(d[0]==="dental"?" dental":"")+(on?" on":"");
+    return '<button type="button" class="'+cls+'" onclick="setSeg(\''+d[0]+'\')">'+d[1]+
+      '<span class="n">'+(c[d[0]]||0)+'</span></button>';
+  }).join("")+'<span class="seg-hint">'+hint+'</span>';
+}
+function setSeg(v){ S.seg=v; renderAll(); }
+
 function renderAll(skipFilters){
   renderUpdate();
+  renderSegTabs();
   if(!skipFilters) renderFilters();
   renderKPI(); renderSent(); renderProb(); renderSrc(); renderMatrix();
   renderChanShare(); renderChanMatrix(); renderChannels();
@@ -1051,6 +1176,27 @@ function renderQualityOnce(){
   h+='<tr><td>isPromo</td><td class="num">'+promoCount()+'</td><td>已排除出 KPI 主口径</td></tr>';
   var ev=f.filter(function(x){return x.screenshot;}).length;
   h+='</tbody></table><div class="mini" style="margin-top:10px">本面板为全量口径，不与 KPI 互相推导；各面板分母见标题右侧标注。原文存档 '+ev+'/'+f.length+' 条（验收抽检完整率要求 ≥95%）。生命周期按入库批次记账，需累积 ≥2 个日更批次才会出现「持续存在 / 已改善」。</div>';
+  // 最近一次入库判定：把「采到了但没计入声量」这件事摊开，避免「有效样本不涨」被读成「数据不动」。
+  if(INTAKE && INTAKE.total){
+    var rs=INTAKE.byReason||[];
+    var reasonNote={
+      "官方教程":"厂商官方教程 / 使用手册，非用户反馈",
+      "竞品内容":"竞品机型评测；有明确观点的计入竞品样本，纯展示 / 导购不计",
+      "导购带货":"带货 / 联盟链接，低信号内容",
+      "配件耗材":"配件、耗材或离型膜，非整机口碑",
+      "展会综合":"展会综合视频，无单机型实测",
+      "泛评论":"泛品牌表态，无具体对象与事实",
+      "无观点动态":"无观点表述，落动态不计声量"
+    };
+    h+='<div class="mini" style="margin:16px 0 8px"><b>最近一次入库判定（'+esc(INTAKE.batchDate)+'）</b>：入库 '+INTAKE.total+' 条 → 计入声量 '+INTAKE.valid+' 条。'+
+       (INTAKE.valid? '其余按口径剔除。' : '本批全部未计入声量，属内容构成问题，<b>不是采集失败</b>。')+'</div>';
+    if(rs.length){
+      h+='<table><thead><tr><th>判定归类</th><th>条数</th><th>其中计入声量</th><th>判定依据</th></tr></thead><tbody>';
+      rs.forEach(function(r){ h+='<tr><td>'+esc(r.reason)+'</td><td class="num">'+r.n+'</td><td class="num">'+(r.valid||0)+'</td><td class="mini">'+esc(reasonNote[r.reason]||"—")+'</td></tr>'; });
+      h+='</tbody></table>';
+    }
+    h+='<div class="mini" style="margin-top:8px">归类依据为标注层逐条复核注记的关键词近似，仅用于说明本批构成，不参与 KPI 分母；逐条明细可在「明细反馈流」按入库日筛选核对。</div>';
+  }
   document.getElementById("quality").innerHTML=h;
 }
 
@@ -1094,14 +1240,18 @@ document.addEventListener("click",function(e){
     S.q=t.getAttribute("data-v"); S.problem=""; renderAll();
   }else if(act==="dset"){
     var dk=t.getAttribute("data-k"), dv=t.getAttribute("data-v");
-    S[dk]=dv;
+    /* 再点同一项即取消（2026-12-09）：渠道组/站点是单选筛选，
+       原先只写不撤，用户点进去就出不来，只能靠全局重置把别的筛选一起清掉。 */
+    S[dk]=(S[dk]===dv)?"all":dv;
     // 「仅未计入声量」必须切到全量口径，否则有效样本已被滤掉、结果恒为 0
     if(dk==="vol" && dv==="no") S.scope="all";
     renderAll();
+  }else if(act==="chclear"){
+    S.channelGroup="all"; S.platform="all"; renderAll();
   }else if(act==="clearDate"){
     S.dateFrom=""; S.dateTo=""; renderAll();
   }else if(act==="reset"){
-    S={subject:"all",brand:"all",model:"all",region:"all",source:"all",scope:"valid",range:"all",q:"",problem:"",trend:"month",bucket:"",fields:S.fields,
+    S={subject:"all",brand:"all",model:"all",region:"all",source:"all",scope:"all",range:"all",q:"",problem:"",trend:"month",bucket:"",fields:S.fields,
        sentiment:"all",life:"all",ctx:"all",p0:"all",vol:"all",channelGroup:"all",platform:"all",dateMode:"published",dateFrom:"",dateTo:""};
     var dq0=document.getElementById("dq"); if(dq0){ dq0.value=""; }
     renderAll();

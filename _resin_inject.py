@@ -24,6 +24,7 @@ ITEMS = os.path.join(BASE, "_resin_items.json")
 UIDMAP = os.path.join(BASE, "_resin_uid_map.json")
 CSVOUT = os.path.join(BASE, "_resin_items.csv")
 LABELS = os.path.join(BASE, "_resin_labels.json")
+RELBL = os.path.join(BASE, "_resin_relabel_weak.json")
 TR = os.path.join(BASE, "_resin_tr.json")
 EVIDENCE = os.path.join(BASE, "_resin_evidence", "index.json")
 LIFECYCLE_HISTORY = os.path.join(BASE, "_resin_lifecycle_history.json")
@@ -31,6 +32,7 @@ LIFECYCLE_HISTORY = os.path.join(BASE, "_resin_lifecycle_history.json")
 # 机型/品牌归属统一走 _resin_models。**每次注入都按当前别名表重算**，
 # 所以改别名表或扩机型谱系后，历史条目的归属会自动纠正，不需要清空 seen 重采。
 import _resin_models as RM
+import _resin_segment as SEG
 
 
 def brief(text, n=90):
@@ -73,6 +75,105 @@ def all_candidates():
     return list(by_key.values()), fetched, daily_today
 
 
+# ============================================================================
+# 入库构成（intake）—— 回答「这批新增为什么不计声量」
+# ----------------------------------------------------------------------------
+# 背景：2026-12-02 告警卡报「连续 7 个工作日 0 条有效新增」，读者第一反应是
+# 采集坏了。实际是采集合规运转、产出 27 条，但全部是官方教程 / 竞品评测 /
+# 导购 / 配件 / 展会综合 / 泛评论，被判「不计声量」是正确的。
+# 页面上必须能把这件事说清楚，否则「有效样本不涨」会被误读成「数据不动」。
+#
+# 归类依据：标注层的 reviewNote（AI 逐条语义复核写的人话说明）优先，
+# 注记缺失时才退回 title。这只是**展示用归类**，不进 KPI 口径，
+# 因此允许近似；页面必须注明可下钻核对。
+INTAKE_RULES = [
+    # 「官方教程」不能用裸「官方」二字：复核注记里「官方店链接」「官方预告」很常见，
+    # 会把评测视频误判成教程（2026-12-03 实测 2 条 HALOT X1 评测被误归）。
+    ("官方教程", ("教程", "使用手册", "user manual", "manual", "官方使用指南", "官方教学")),
+    ("竞品内容", ("竞品", "非创想", "elegoo", "anycubic", "phrozen", "友商")),
+    ("导购带货", ("导购", "带货", "affiliate", "联盟", "折扣", "促销", "deal", "off)")),
+    ("配件耗材", ("配件", "耗材", "膜", "film", "tank", "fep", "acf", "树脂槽", "离型")),
+    ("展会综合", ("展会", "formnext", "综合视频", "同场", "综合报道")),
+    ("泛评论", ("泛品牌", "无具体", "表态", "期待", "无关", "泛泛", "闲聊",
+                "非产品", "不构成", "一句", "情绪", "调侃")),
+]
+INTAKE_FALLBACK = "无观点动态"
+
+
+def intake_reason(x):
+    """判定一条「未计入声量」的条目属于哪一类剔除原因。
+
+    优先用结构化字段（sourceType / subjectKind / isPromo / contentKind），
+    只用 reviewNote 与 title 兜底。原因是复核注记是整句人话，常同时出现
+    「展会」「官方链接」「联盟」等词——纯关键词匹配会把展会视频下的闲聊
+    评论判成「展会综合」（2026-12-03 首版实测）。
+    """
+    note = (x.get("reviewNote") or "").lower()
+    title = (x.get("title") or "").lower()
+    kind = x.get("contentKind") or ""
+
+    if x.get("sourceType") == "官方":
+        return "官方教程"
+    # 评论必须先判：YouTube 评论沿用父视频标题，标题里的 Formnext / 竞品机型
+    # 描述的是视频、不是这条评论本身（2026-12-03 首版把 11 条闲聊评论判成展会综合）
+    if kind == "评论":
+        if x.get("isPromo") and any(k in note for k in ("推广", "联盟", "自置")):
+            return "导购带货"
+        return "泛评论"
+    if any(k in title for k in ("user manual", "how to use", "教程", "使用手册")):
+        return "官方教程"
+    # 展会综合视频常挂联盟链接（isPromo=True），若先判导购会把整场展会报道降级成带货
+    if "formnext" in title or "综合展会视频" in note:
+        return "展会综合"
+    # 导购先于竞品：99% OFF / deal 类标题即使挂着竞品机型，本质是带货
+    if x.get("isPromo") or any(k in title for k in ("% off", "deal", "discount", "折扣")):
+        return "导购带货"
+    if x.get("subjectKind") == "competitor":
+        return "竞品内容"
+    if any(k in title for k in ("fep", "acf", "release film", "resin tank")):
+        return "配件耗材"
+    if any(k in note for k in ("泛品牌", "泛泛", "表态")):
+        return "泛评论"
+    return INTAKE_FALLBACK
+
+
+def build_intake(items):
+    """最近一次入库批次的构成 + 近 6 个批次的「入库 / 有效」对照。
+
+    只统计最近 6 个批次：批次再多，读者也不会看完，反而把面板撑长。
+    """
+    dates = sorted({x.get("crawlDate") for x in items if x.get("crawlDate")})
+    if not dates:
+        return None
+    hist = []
+    for d in dates[-6:]:
+        rows = [x for x in items if x.get("crawlDate") == d]
+        v = sum(1 for x in rows if x["countInVolume"] and not x["isPromo"]
+                and x.get("sourceType") not in ("官方", "媒体"))
+        hist.append({"date": d, "add": len(rows), "valid": v})
+    last = dates[-1]
+    batch = [x for x in items if x.get("crawlDate") == last]
+    by = {}
+    for x in batch:
+        r = intake_reason(x)
+        cell = by.setdefault(r, {"reason": r, "n": 0, "valid": 0})
+        cell["n"] += 1
+        # 同一归类下可能有部分条目计入声量（如竞品评测里既有有效观点也有纯导购），
+        # 只给总数会让「竞品 11 / 计入声量 3」在页面上自相矛盾，必须逐类拆开。
+        if x["countInVolume"] and not x["isPromo"] and x.get("sourceType") not in ("官方", "媒体"):
+            cell["valid"] += 1
+    return {
+        "batchDate": last,
+        "total": len(batch),
+        "valid": hist[-1]["valid"],
+        "byReason": sorted(by.values(), key=lambda t: (-t["n"], t["reason"])),
+        "recent": [{"id": x["id"], "title": x.get("title") or "",
+                    "reason": intake_reason(x), "channel": x.get("channel"),
+                    "note": (x.get("reviewNote") or "")[:140]} for x in batch][:24],
+        "history": hist,
+    }
+
+
 def lifecycle_states(items, today, th):
     """按入库批次统计问题点频次，判定 新出现 / 持续存在 / 已改善。
 
@@ -106,6 +207,15 @@ def lifecycle_states(items, today, th):
 def main():
     cand_items, fetched, daily_today = all_candidates()
     labels = load_json(LABELS, {})
+    # 2026-12-09：英文词典扩容后的定向重标，独立文件叠加。
+    # 脚本侧只覆盖「未计入声量」的条目，所以 AI 已确认的有效判断不受影响；
+    # 想回滚只需删除 _resin_relabel_weak.json。
+    relbl = load_json(RELBL, {})
+    for _k, _v in relbl.items():
+        if _k in labels:
+            _m = dict(labels[_k]); _m.update(_v); labels[_k] = _m
+        else:
+            labels[_k] = _v
     if not cand_items or not labels:
         raise SystemExit("缺少候选池或标注表，请先跑 _resin_collect.py 与 _resin_prelabel.py")
     tr = load_json(TR, {})
@@ -161,9 +271,23 @@ def main():
         comp_other = [n for n, _, _ in cmp_side]
         own_named = [n for n, _, _ in own_side]
 
+        # 业务线两维：productLine（口腔 vs 通用）由机型判，customerType（消费 vs 行业）由语境判。
+        # 两者正交——消费与行业共用同一批设备，压成一个字段必然误判。
+        seg_r = SEG.classify(fulltext, mcode, mbrand)
+
         row = {
             "id": uid,
             "candKey": k,
+            "productLine": seg_r["productLine"],
+            "customerType": seg_r["customerType"],
+            "segment": seg_r["segment"],
+            "segmentConf": seg_r["segmentConf"],
+            "segmentEvidence": seg_r["evidence"],
+            # 2026-12-09 90 天回填：历史批次必须与当日新增可区分，
+            # 否则一次回填会让趋势被读成「口碑暴涨」。
+            "backfill": bool(c.get("backfill")) or bool(c.get("batchKind") == "backfill"),
+            "backfillLine": c.get("backfillLine") or "",
+            "backfillDays": c.get("backfillDays") or None,
             "model": mcode,
             "modelName": mname,
             "brand": mbrand,
@@ -243,6 +367,9 @@ def main():
         "dataThrough": max((x["pubDate"] for x in items), default=None),
         "totalItems": len(items),
         "validItems": len(valid),
+        # 入库构成：把「采到多少 / 其中多少计入声量 / 其余按什么原因剔除」写到页面上。
+        # 只影响展示，不参与任何 KPI 分母计算。
+        "intake": build_intake(items),
         "needsReviewItems": len(review),
         "brands": CFG.get("brands") or [],
         "models": models,
@@ -268,7 +395,7 @@ def main():
         "disclaimer": "情感与问题点为逐条语义复核结果（AI 辅助，非需求方签字），保留改判通道；入库样本 ≠ 全量口碑，禁止外推。",
         "translationNotice": "海外原文保留原文与直链，中文译文与摘要由 _resin_tr.json 提供；缺失条目标「译文待补」，不编造译文。",
         "sampleDisclosure": ("主源为 Creality 官方论坛 Discourse 公开帖、YouTube 公开视频/评论、Bilibili 公开搜索结果与什么值得买公开文章，"
-                             "Reddit 为 2026-11-17 接入的公开 new/.rss 新帖流（非官方 API、低频轮询、仅强语境命中），"
+                             "Reddit 官方匿名入口已于 2026-12 关闭，现走 Arctic Shift 公开归档镜像（官方 RSS/PullPush 为兜底，仅强语境命中）；"
                              "属问题导向 + 评测导向混合样本，稀疏渠道样本不能代表全渠道口碑水位，禁止外推。"),
     }
     with open(ITEMS, "w", encoding="utf-8") as f:
