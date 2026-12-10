@@ -88,13 +88,46 @@ def classify(cand):
     }
 
 
+def _drop_tab():
+    """已淘汰台账（_resin_drop_backfill.json）；inject 也会 pop 这些 key，双保险。"""
+    p = os.path.join(BASE, "_resin_drop_backfill.json")
+    try:
+        d = json.load(open(p, encoding="utf-8"))
+        return set(d) if isinstance(d, list) else set()
+    except (ValueError, OSError):
+        return set()
+
+
+def _solicit_rx():
+    """复用 _resin_reddit.SOLICIT_RX，禁止在标注层另写一份（口径必须单一来源）。
+
+    2026-12-10 加：回填候选文件里躺着 144 条同族盗版/交易广告，闸门只加在采集侧时，
+    标注层每次重跑都会重新给它们造 confirmed=false 占位，把 pending 顶到 190+，
+    还会经 inject「按占位标注重建上一版 items」把池里老行降级。导入失败则只靠台账。
+    """
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "_resin_reddit_gate", os.path.join(BASE, "_resin_reddit.py"))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        return getattr(m, "SOLICIT_RX", None)
+    except Exception:  # noqa: BLE001  依赖缺失时退化为只用台账
+        return None
+
+
 def all_candidates():
     """合并全部候选池（回填 + 每日增量），按 candKey 去重。
 
     2026-11-12 修复：原实现只读 files[-1]，日更首跑会把历史未确认标注整批冲掉。
     同日多次采集用不同文件名（backfill / daily），所以必须按 candKey 合并而不是按文件。
+    2026-12-10 加：淘汰台账与 SOLICIT_RX 在入口就先滤掉，不让噪音进标注表。
     """
     by_key = {}
+    drop, rx = _drop_tab(), _solicit_rx()
+    skipped = 0
+    global _SKIPPED
+    _SKIPPED = 0
     for fn in sorted(glob.glob(os.path.join(BASE, "_resin_candidates_*.json"))):
         try:
             d = json.load(open(fn, encoding="utf-8"))
@@ -104,10 +137,19 @@ def all_candidates():
             k = it.get("candKey")
             if not k:
                 continue
+            if k in drop:
+                skipped += 1
+                continue
+            if rx is not None:
+                blob = ((it.get("title") or "") + " " + (it.get("originalText") or ""))[:500].lower()
+                if rx.search(blob):
+                    skipped += 1
+                    continue
             if k in by_key:
                 by_key[k].update({kk: vv for kk, vv in it.items() if vv is not None})
             else:
                 by_key[k] = dict(it)
+    _SKIPPED = skipped
     return list(by_key.values())
 
 
@@ -162,6 +204,7 @@ def main():
 
     print("[PRELABEL] %s | total=%d new=%d kept_confirmed=%d pending=%d" %
           (os.path.basename(LABELS), len(out), changed, kept, len(pending)))
+    print("[PRELABEL] 入口闸门滤掉候选 %d 条（淘汰台账 + SOLICIT_RX）" % _SKIPPED)
     print("[PRELABEL] inbox=%s" % os.path.basename(inbox))
 
 
