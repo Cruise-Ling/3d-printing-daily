@@ -59,6 +59,15 @@ def _build(cfg):
             if not a or a.lower() in block:
                 continue
             pairs.append((a, m))
+            # 连写变体（2026-12-10）：中文社媒与标题常把机型写成 "Whale4"、"HalotX1MAX"
+            # 而别名表里是 "Whale 4"，词边界正则会把连写当成另一个词 → 机型漏判。
+            # 只对「去空格后 ≥6 字符」的多词别名生成，短别名（E10/X10/E6）不生成，
+            # 避免把新词面引入误命中（2026-12-10 危险词回归：planet Jupiter / AMD Phenom
+            # / E10 灯泡 / max 4K 显示器 均仍为 None）。
+            if " " in a:
+                compact = a.replace(" ", "")
+                if len(compact) >= 6:
+                    pairs.append((compact, m))
     pairs.sort(key=lambda x: -len(x[0]))          # 最长匹配优先
     out = []
     for a, m in pairs:
