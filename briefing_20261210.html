@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D打印行业每日资讯 - 2026年12月10日</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🖨️</text></svg>">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#f0f2f5;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;display:flex;justify-content:center;padding:12px 0}
+.card{width:375px;background:#fff;border-radius:12px;box-shadow:0 4px 24px rgba(0,0,0,.06);overflow:clip}
+.header{background:linear-gradient(135deg,#1a237e,#283593,#3949ab);padding:24px 20px 18px;color:#fff;position:relative}
+.header-back{position:absolute;left:16px;top:28px;transform:translateY(-50%);display:flex;align-items:center;gap:5px;color:rgba(255,255,255,.95);font-size:14px;font-weight:600;text-decoration:none;padding:7px 16px 7px 3px;border-radius:20px;border:1.5px solid rgba(255,255,255,.35)}
+.header-back:hover{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.6)}
+.header h1{font-size:19px;font-weight:700;letter-spacing:1px;margin-bottom:6px;padding-left:90px}
+.header .date{font-size:13px;opacity:.85;font-weight:400}
+.header .source-note{font-size:11px;opacity:.7;margin-top:4px}
+.stats-bar{display:flex;gap:8px;flex-wrap:wrap;padding:14px 20px;background:#fafbff;border-bottom:1px solid #f0f0f0}
+.stats-pill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:#555;background:#f0f4ff;border-radius:20px;padding:5px 11px;border:1px solid #e8edff}
+.stats-pill b{color:#1a73e8;font-weight:700}
+.stats-pill.warn{background:#fff8e1;border-color:#ffe082}
+.stats-pill.warn b{color:#e65100}
+.section-title{display:flex;align-items:center;padding:18px 20px 12px;font-size:16px;font-weight:800;color:#0d47a1;background:linear-gradient(90deg,rgba(26,115,232,.08),transparent);border-bottom:2px solid #1a73e8}
+.section-title .icon{width:4px;height:16px;border-radius:2px;margin-right:8px}
+.section-title.general .icon{background:linear-gradient(180deg,#42a5f5,#1e88e5)}
+.section-title.specific .icon{background:linear-gradient(180deg,#ffa726,#fb8c00)}
+.section-title.consumer .icon{background:linear-gradient(180deg,#66bb6a,#43a047)}
+.section-title.global .icon{background:linear-gradient(180deg,#ab47bc,#7b1fa2)}
+.section-title.feedback .icon{background:linear-gradient(180deg,#26c6da,#00838f)}
+.section-title.niche .icon{background:linear-gradient(180deg,#e64a19,#d84315)}
+.section-title.scenario .icon{background:linear-gradient(180deg,#00796b,#00695c)}
+.item{padding:12px 20px 14px;border-bottom:1px solid #f5f5f5}
+.item:last-child{border-bottom:none}
+.item-head{display:flex;align-items:flex-start;margin-bottom:6px}
+.num-dot{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700;flex-shrink:0;margin-right:10px;margin-top:1px}
+.general-zone .num-dot{background:linear-gradient(135deg,#42a5f5,#1e88e5)}
+.specific-zone .num-dot{background:linear-gradient(135deg,#ffa726,#fb8c00)}
+.consumer-zone .num-dot{background:linear-gradient(135deg,#66bb6a,#43a047)}
+.global-zone .num-dot{background:linear-gradient(135deg,#ab47bc,#7b1fa2)}
+.feedback-zone .num-dot{background:linear-gradient(180deg,#26c6da,#00838f)}
+.niche-zone .num-dot{background:linear-gradient(135deg,#e64a19,#d84315)}
+.scenario-zone .num-dot{background:linear-gradient(135deg,#00796b,#00695c)}
+.item-title{font-size:14.5px;font-weight:600;line-height:1.45;color:#212121;flex:1}
+.item-title a{color:#212121;text-decoration:none}
+.item-title a:hover{color:#1a73e8}
+.item-summary{font-size:12.8px;line-height:1.7;color:#616161;padding-left:32px;word-break:break-all}
+.item-source{font-size:11px;color:#9e9e9e;padding-left:32px;margin-top:4px}
+.item-source a{color:#1e88e5;text-decoration:none}
+.item-source a:hover{text-decoration:underline}
+.from-tag{font-size:10px;padding:1px 6px;border-radius:6px;margin-left:6px;opacity:.75}
+.from-qq{background:#fce4ec;color:#880e4f}
+.from-sina{background:#fff3e0;color:#e65100}
+.from-163{background:#e8f5e9;color:#2e7d32}
+.from-sohu{background:#fff3e0;color:#bf360c}
+.from-36kr{background:#e8eaf6;color:#283593}
+.from-3dprint{background:#e0f7fa;color:#006064}
+.from-3dprinting{background:#e0f7fa;color:#006064}
+.from-dayinpai{background:#e8f5e9;color:#1b5e20}
+.from-cgtn{background:#e3f2fd;color:#0d47a1}
+.from-xinhua{background:#ffebee;color:#b71c1c}
+.from-cnstock{background:#fff3e0;color:#e65100}
+.from-eastmoney{background:#fff3e0;color:#bf360c}
+.from-ithome{background:#e3f2fd;color:#1565c0}
+.from-cctv{background:#ffebee;color:#b71c1c}
+.from-other{background:#eceff1;color:#37474f}
+.from-tencent{background:#e3f2fd;color:#0d47a1}
+.from-gov{background:#e8eaf6;color:#283593}
+.from-10jqka{background:#fff3e0;color:#e65100}
+.side-nav{position:fixed;left:max(0px,calc((100vw - 375px)/2 - 90px));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:3px;z-index:200}
+.side-nav-item{display:flex;align-items:center;gap:5px;padding:6px 12px;border-radius:20px;font-size:12px;color:#555;background:rgba(255,255,255,.95);box-shadow:0 1px 6px rgba(0,0,0,.08);cursor:pointer;transition:all .2s;text-decoration:none;white-space:nowrap;border:1px solid rgba(0,0,0,.06)}
+.side-nav-item:hover{box-shadow:0 2px 12px rgba(0,0,0,.15);transform:translateX(-2px)}
+.side-nav-item .nav-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.score-badge{display:inline-block;font-size:10px;padding:1px 6px;border-radius:8px;margin-left:6px;font-weight:600}
+.score-badge-a{background:#e8f5e9;color:#2e7d32}
+.hot-summary{padding:14px 20px;background:linear-gradient(135deg,#fff8e1,#fff3e0);border-bottom:1px solid #ffe082}
+.hot-summary h3{font-size:14px;font-weight:700;color:#e65100;margin-bottom:8px}
+.hot-summary ul{list-style:none;padding:0}
+.hot-summary li{font-size:12.5px;color:#5d4037;padding:3px 0;padding-left:16px;position:relative;line-height:1.5}
+.hot-summary li::before{content:"";position:absolute;left:0;top:10px;width:6px;height:6px;border-radius:50%;background:#ff9800}
+.footer{padding:16px 20px;background:#f8f9fa;text-align:center;font-size:11px;color:#9e9e9e;border-top:1px solid #f0f0f0}
+.footer a{color:#1e88e5;text-decoration:none}
+@media(max-width:767px){.side-nav{position:fixed;left:0;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:3px;padding-left:4px;z-index:200}.side-nav .side-nav-item{padding:5px 8px;font-size:11px;border-radius:16px;box-shadow:0 1px 6px rgba(0,0,0,.1)}.card{margin-left:52px;width:calc(100vw - 60px);max-width:375px}body{justify-content:flex-start;padding:12px 0 12px 4px}}
+@media(min-width:768px){.section-nav{display:none}.side-nav{left:max(0px,calc((100vw - 375px)/2 - 90px))}}
+</style>
+</head>
+<body>
+<nav class='side-nav' id="sideNav">
+  <a class='side-nav-item' href="index.html"><span class='nav-dot' style="background:#1a237e"></span>🏠 首页</a>
+  <a class='side-nav-item' onclick="scrollToSection('general')"><span class='nav-dot' style="background:#1a73e8"></span>泛行业</a>
+  <a class='side-nav-item' onclick="scrollToSection('specific')"><span class='nav-dot' style="background:#e65100"></span>细分领域</a>
+  <a class='side-nav-item' onclick="scrollToSection('consumer')"><span class='nav-dot' style="background:#2e7d32"></span>消费级</a>
+  <a class='side-nav-item' onclick="scrollToSection('niche')"><span class='nav-dot' style="background:#d84315"></span>细分市场</a>
+  <a class='side-nav-item' onclick="scrollToSection('scenario')"><span class='nav-dot' style="background:#00695c"></span>场景打印</a>
+  <a class='side-nav-item' onclick="scrollToSection('global')"><span class='nav-dot' style="background:#7b1fa2"></span>海外资讯</a>
+  <a class='side-nav-item' onclick="scrollToSection('feedback')"><span class='nav-dot' style="background:#00838f"></span>用户口碑</a>
+</nav>
+<script>
+function scrollToSection(id){document.getElementById(id).scrollIntoView({behavior:'smooth'});}
+</script>
+<div class='card'>
+
+<div class='header'>
+  <a class='header-back' href="index.html">← 首页</a>
+  <h1>3D打印行业每日资讯</h1>
+  <div class='date'>2026年12月10日 · 星期四</div>
+  <div class='source-note'>内容来源：3D打印资源库 / 3DPrint.com / 3Dnatives / 证券日报 / 中国经济网 等</div>
+</div>
+<div class='stats-bar'>
+  <span class='stats-pill'>资讯 <b>35</b> 条</span>
+  <span class='stats-pill'>分区 <b>7</b> 大</span>
+  <span class='stats-pill warn'>内容日期 <b>2026年12月9日</b></span>
+</div>
+<div class='hot-summary'>
+  <h3>🔥 今日热点速递</h3>
+    <ul><ul>
+      <li>SnowPod桌面金属机众筹首日破650万美元，3分钟破百万</li>
+      <li>工信部首台套目录公示收官：7项增材制造装备给出量化指标</li>
+      <li>金属3D打印扩产潮：从1.6亿到20亿，产能转向规模交付</li>
+      <li>FDA放行CustoMED AI手术导板，CT到可打印方案缩至数分钟</li>
+      <li>拓竹X2D更新固件、P3C国补价6374元，多色门槛继续下探</li>
+    </ul></ul>
+  </div>
+    <div class='section-title general' id="general">
+      <span class='icon'></span>泛行业资讯（工业/资本/政策）</div>
+    <div class='general-zone'>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>1</span>
+        <div class='item-title'>
+          <a href='https://www.miit.gov.cn/zwgk/wjgs/art/2026/art_8aae9e4cac104ef8a8e0e8c8e582d6fe.html' target='_blank'>🏛️ 工信部公示首台(套)目录，7项增材制造装备入列</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>《首台(套)重大技术装备推广应用指导目录(2026年版)》公示期12月4日至12月9日，先进制造板块增材制造装备单列7项并首次给出量化指标：微尺度粉末床熔融粉末粒径≤10μm、成形精度±2μm；超大幅面粉末床成形尺寸≥2000×2000×2000mm、激光器≥36个、效率≥1200cm³/h；另含电子束、大尺寸纤维增强复合材料、多弧并行及丝粉同送复合定向能量沉积装备。目录是申报首台套保险补偿的重要前置依据。</div>
+      <div class='item-source'>来源：<a href='https://www.miit.gov.cn/zwgk/wjgs/art/2026/art_8aae9e4cac104ef8a8e0e8c8e582d6fe.html' target='_blank'>工业和信息化部</a><span class='from-tag from-other'>工业和信息化部</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>2</span>
+        <div class='item-title'>
+          <a href='https://mp.weixin.qq.com/s?__biz=MzYyNTE2ODAwOA==&mid=2247589625&idx=1&sn=70ce73ef1d44164f01425ac82ebf86df&chksm=f17ecabcd0cea86f2a8db755182e1913d3709ab99a13cdb7d42d33efdfbbbbb5a7a03e8e3db0#rd' target='_blank'>🏗️ 铬莱铂1.6亿元金属3D打印装备基地落地浙江长兴</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>浙江铬莱铂数字科技金属3D打印装备生产基地12月4日完成环评备案，选址长兴经济技术开发区，收购存量土地约46.8亩、厂房约3.28万平方米，计划总投资1.6亿元，建成后年产1000台金属3D打印装备、每年提供5000次加工服务。公司今年9月完成近2亿元A轮融资，已布局盐城、长沙、深圳等多地基地。</div>
+      <div class='item-source'>来源：<a href='https://mp.weixin.qq.com/s?__biz=MzYyNTE2ODAwOA==&mid=2247589625&idx=1&sn=70ce73ef1d44164f01425ac82ebf86df&chksm=f17ecabcd0cea86f2a8db755182e1913d3709ab99a13cdb7d42d33efdfbbbbb5a7a03e8e3db0#rd' target='_blank'>微信公众号/长兴环评公示</a><span class='from-tag from-other'>微信公众号/长兴环评公示</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>3</span>
+        <div class='item-title'>
+          <a href='https://mp.weixin.qq.com/s?__biz=MzA4MjAyODkyNA==&mid=2650724435&idx=1&sn=d72d142098fdb181dd01e955742c1c67&chksm=860349187683e4a01b76df2836536a451ca6fb33ad8c8470e2e878b626988cd66f6b7f44512a#rd' target='_blank'>📈 从1.6亿到20亿：国内金属3D打印企业掀起扩产潮</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>2026年国内金属增材制造扩产项目密集披露：铂力特太仓基地约10亿元、华曙高科增材制造综合服务平台约23.56亿元并规划1600台自产金属设备、易加增材北京昌平基地约5.58亿元、日照空间金属科技产业园一期20亿元规划52台超大尺寸设备。《中国增材制造产业发展报告(2026)》预计2026年产业规模860亿元、2030年突破1500亿元。</div>
+      <div class='item-source'>来源：<a href='https://mp.weixin.qq.com/s?__biz=MzA4MjAyODkyNA==&mid=2650724435&idx=1&sn=d72d142098fdb181dd01e955742c1c67&chksm=860349187683e4a01b76df2836536a451ca6fb33ad8c8470e2e878b626988cd66f6b7f44512a#rd' target='_blank'>AMNEWS/微信公众号</a><span class='from-tag from-other'>AMNEWS/微信公众号</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>4</span>
+        <div class='item-title'>
+          <a href='https://mp.weixin.qq.com/s?__biz=MzIwMTQ4NDI4MA==&mid=2247549541&idx=1&sn=fa6ca79fe360f9e467178e176b42c7e0&chksm=97e7f19719e580b47bfc0938dc3fd62ca12df4bebe615936d812cb6f8d5d4076aba55876bbb7#rd' target='_blank'>📦 海关总署：前11个月我国3D打印机出口实现倍增</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>12月9日库早报援引海关总署数据：今年前11个月我国货物贸易进出口总值49.8万亿元、同比增长20.8%，3D打印机出口与集成电路一道成为增长亮点、实现倍增；同期锂电池出口增长39.4%、工业机器人出口增长17.5%。同期工信部2026年版首台套目录公示于12月9日截止。</div>
+      <div class='item-source'>来源：<a href='https://mp.weixin.qq.com/s?__biz=MzIwMTQ4NDI4MA==&mid=2247549541&idx=1&sn=fa6ca79fe360f9e467178e176b42c7e0&chksm=97e7f19719e580b47bfc0938dc3fd62ca12df4bebe615936d812cb6f8d5d4076aba55876bbb7#rd' target='_blank'>3D打印资源库/库早报</a><span class='from-tag from-other'>3D打印资源库/库早报</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>5</span>
+        <div class='item-title'>
+          <a href='https://m.jdzj.com/qt3ddysb/2-4144018.html' target='_blank'>🏭 比亚迪近亿元布局惠州金属3D打印量产项目</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>比亚迪宣布在惠州大亚湾投资8880万元建设金属3D打印增材制造项目，与以往小规模试验线不同，该项目从规划到实施均以量产为目标，指向3C消费电子精密金属件。报道同时指出金属增材制造正从辅助工艺转向高端消费电子精密零件的核心生产手段，工艺覆盖钛合金、钴铬合金、铝合金与不锈钢。</div>
+      <div class='item-source'>来源：<a href='https://m.jdzj.com/qt3ddysb/2-4144018.html' target='_blank'>机电之家</a><span class='from-tag from-other'>机电之家</span></div>
+    </div>
+    </div>
+    <div class='section-title specific' id="specific">
+      <span class='icon'></span>细分领域动态（医疗/航天/材料）</div>
+    <div class='specific-zone'>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>6</span>
+        <div class='item-title'>
+          <a href='https://3dprint.com/338344/customed-targets-u-s-market-with-fda-cleared-3d-surgical-software/' target='_blank'>🦴 CustoMED获FDA许可，AI生成个性化骨科手术导板</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>以色列CustoMED获美国FDA 510(k)许可，其3D手术可视化软件可供外科医生与打印中心审阅、批准患者特异性器械(PSI)设计。平台用AI将标准CT影像在数分钟内转为可共享的三维手术方案与可打印导板，传统流程需数周；技术源自以色列Sheba医疗中心，已在数千台手术中使用，公司2025年11月完成600万美元种子轮并在波士顿设美国总部。</div>
+      <div class='item-source'>来源：<a href='https://3dprint.com/338344/customed-targets-u-s-market-with-fda-cleared-3d-surgical-software/' target='_blank'>3DPrint.com</a><span class='from-tag from-other'>3DPrint.com</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>7</span>
+        <div class='item-title'>
+          <a href='https://3dprint.com/338365/fda-clearance-for-3d-orthopedic-psi-and-surgical-planning/' target='_blank'>🛩️ ADDMAN将在2027年新增21台EOS金属3D打印机</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>美国金属增材制造服务商ADDMAN宣布2027年新增21台金属3D打印设备，全部来自EOS及子公司AMCM，包括20台四激光EOS M 400-4与1台大幅面AMCM M 4K(450×450×1000mm)；9台含M 4K装在北卡罗来纳州工厂，其余12台分布于其他基地，主要服务航空航天与国防客户的批量零件需求。</div>
+      <div class='item-source'>来源：<a href='https://3dprint.com/338365/fda-clearance-for-3d-orthopedic-psi-and-surgical-planning/' target='_blank'>3DPrint.com</a><span class='from-tag from-other'>3DPrint.com</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>8</span>
+        <div class='item-title'>
+          <a href='https://www.metal-am.com/metal-powder-works-secures-a7-5m-to-expand-metal-powder-production/' target='_blank'>🥩 Metal Powder Works获750万澳元扩产金属粉末</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>美国Metal Powder Works获得投资者750万澳元投资承诺，每股1.05澳元，董事拟另投最多17.5万澳元。资金中610万澳元用于采购8台NextGen粉末生产设备、90万澳元补充营运资金；公司采用非热法DirectPowder工艺将金属棒材直接转粉，已覆盖钛、铝、铜等30多种金属与合金，扩产目标是提升压制烧结用铜粉供应。</div>
+      <div class='item-source'>来源：<a href='https://www.metal-am.com/metal-powder-works-secures-a7-5m-to-expand-metal-powder-production/' target='_blank'>Metal-AM</a><span class='from-tag from-other'>Metal-AM</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>9</span>
+        <div class='item-title'>
+          <a href='https://www.amcrc.com.au/australian-collaboration-tackles-critical-tungsten-supply-challenge/' target='_blank'>⛏️ 澳大利亚产学研联合攻关钨资源替代耐磨涂层</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>全球钨供应趋紧推高成本，澳大利亚LaserBand联合阿德莱德大学与斯温伯恩理工大学启动产业主导项目，获增材制造 cooperative research centre 15万澳元支持，研究碳化钛(TiC)及替代碳化钨复合材料，替代高性能激光熔覆用熔融碳化钨，目标是在满足矿业苛刻耐磨要求的同时降低对钨供应链的依赖。</div>
+      <div class='item-source'>来源：<a href='https://www.amcrc.com.au/australian-collaboration-tackles-critical-tungsten-supply-challenge/' target='_blank'>AMCRC</a><span class='from-tag from-other'>AMCRC</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>10</span>
+        <div class='item-title'>
+          <a href='https://www.army.mil/article/297046' target='_blank'>🛡️ 美陆军ARL与ZYLtech合作量产3D打印无人机部件线材</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>美国陆军作战能力发展司令部研究实验室(DEVCOM ARL)与线材厂商ZYLtech Engineering签订合作研发协议，规模化生产ARL专利热塑性线材。该线材由两种聚合物构成，一种提供强粘接、另一种保证几何稳定性，用于消除FFF打印无人机部件的结构弱点；第25步兵师已在飞行试验中验证其机身比常规线材打印件更耐用。</div>
+      <div class='item-source'>来源：<a href='https://www.army.mil/article/297046' target='_blank'>美国陆军</a><span class='from-tag from-other'>美国陆军</span></div>
+    </div>
+    </div>
+    <div class='section-title consumer' id="consumer">
+      <span class='icon'></span>消费级（新品/评测/品牌）</div>
+    <div class='consumer-zone'>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>11</span>
+        <div class='item-title'>
+          <a href='https://www.163.com/dy/article/LDMQOBT9051186GP.html' target='_blank'>🔥 SnowPod桌面金属3D打印机众筹首小时破400万美元</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>探雪科技(SnowX)桌面级金属3D打印机SnowPod于12月8日登陆Kickstarter，早鸟价5299美元起(Printer Kit 4999美元、SnowPod+NitroPod 5899美元)；上线3分钟破100万美元、53分钟破400万美元，截至12月9日发稿获1048位支持者、筹款超650万美元约4300万元人民币，有望冲击1000万美元。产品将SLM金属打印的安全流程重新设计，面向办公桌与工作室场景。</div>
+      <div class='item-source'>来源：<a href='https://www.163.com/dy/article/LDMQOBT9051186GP.html' target='_blank'>南极熊/网易</a><span class='from-tag from-other'>南极熊/网易</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>12</span>
+        <div class='item-title'>
+          <a href='https://www.163.com/dy/article/LDNHJ4A30556CAYF.html' target='_blank'>🧪 火箭贮箱团队做桌面金属机：SnowPod的技术与定价路线</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>探雪科技是金属送丝增材装备企业融速科技的消费级子品牌，母公司自研VEAM多激光同轴送丝技术、已交付最大直径4.5米火箭贮箱。SnowPod配SnowPath离线切片软件与首层AI视觉监测，用线性电机龙门架替代振镜并把控制板成本从3000美元压至接近裸板水平；国内桌面金属打印同时存在探雪真SLM、铬莱铂DP-C1生态机、美光速造牙科机三条路径。</div>
+      <div class='item-source'>来源：<a href='https://www.163.com/dy/article/LDNHJ4A30556CAYF.html' target='_blank'>南极熊/网易</a><span class='from-tag from-other'>南极熊/网易</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>13</span>
+        <div class='item-title'>
+          <a href='https://post.smzdm.com/p/ak8ok5kr' target='_blank'>💰 拓竹P3C国补到手6374元：7个头只标配5个</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>拓竹P3C标准套装7999元、首发减500元叠国补后到手约6374元，搭载与H3C同源的Swaptek多头闪切：换头机械动作3.4秒、换头到恢复打印最快6秒、单次换料废料约0.038克；支持CMYKW五色叠色并可扩展至22色。取舍在于7头中2个为预留槽、AMS 3P无自动进料与烘干、成型空间约256立方厘米且喷嘴上限300℃。</div>
+      <div class='item-source'>来源：<a href='https://post.smzdm.com/p/ak8ok5kr' target='_blank'>什么值得买</a><span class='from-tag from-other'>什么值得买</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>14</span>
+        <div class='item-title'>
+          <a href='https://post.m.smzdm.com/p/anv53kdp' target='_blank'>🎯 双十二P3C首批用户反馈：噪音、换色耗时与取舍</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>文章汇总2026年11月底至12月初B站开箱与评论区反馈：有用户称P3C打印噪声像洗衣机、建议加隔音罩；官方举例切换1000次颜色的模型仅换料环节约需100分钟，双材料支撑冲刷废料偏多，部分用户将默认1400mm/s降至500。价格口径截至12月9日：国补后约6374.2元起，同期P1SC多色约2549元、P2S多色套装约3864元。</div>
+      <div class='item-source'>来源：<a href='https://post.m.smzdm.com/p/anv53kdp' target='_blank'>什么值得买</a><span class='from-tag from-other'>什么值得买</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>15</span>
+        <div class='item-title'>
+          <a href='https://bambulab.cn/zh-cn/support/firmware-download/x2d' target='_blank'>🔧 拓竹X2D 12月9日固件：支持低温打印板与E1净化器</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>拓竹X2D双喷头3D打印机12月9日发布01.03.00.00版固件，新增增稳低温打印板、净化器E1与E3D高流量集成热端支持，需配合Bambu Studio 2.9.1.70及以上版本；同时优化漏料与模型表面拉丝、延时摄影加载速度、拔出外置存储导致小概率暂停的问题，并进行软件安全升级。</div>
+      <div class='item-source'>来源：<a href='https://bambulab.cn/zh-cn/support/firmware-download/x2d' target='_blank'>拓竹科技官网</a><span class='from-tag from-other'>拓竹科技官网</span></div>
+    </div>
+    </div>
+    <div class='section-title niche' id="niche">
+      <span class='icon'></span>细分市场（汽车/建筑/医疗等）</div>
+    <div class='niche-zone'>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>16</span>
+        <div class='item-title'>
+          <a href='https://www.3dnatives.com/en/hi3d-ai-v3-flash-printable-3d-models-09122026/' target='_blank'>⚡ Hi3D AI V3.0 Flash：18秒生成可打印3D模型</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>Math Magic旗下Hi3D(原Hitem3D)12月9日发布AI V3.0 Flash，平均18秒生成完整几何、最低约0.003美元/模型(带纹理约0.006美元)，通过 distillation、FP32/BF16混合VAE与新后处理算法把上一代单次2000多秒GPU计算大幅压缩。面向桌面打印、快速打样与概念迭代，细结构在生成时加固以减少支撑与断件。</div>
+      <div class='item-source'>来源：<a href='https://www.3dnatives.com/en/hi3d-ai-v3-flash-printable-3d-models-09122026/' target='_blank'>3Dnatives</a><span class='from-tag from-other'>3Dnatives</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>17</span>
+        <div class='item-title'>
+          <a href='https://www.chinairn.com/news/20261203/153953741.shtml' target='_blank'>🔬 2026中国3D打印行业：高端装备与增材制造规划持续落地</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>行业研究指出高端装备与增材制造相关产业规划持续落地，将3D打印列为先进制造重点方向，支持航空航天、医疗、模具领域示范应用项目，鼓励国产金属打印设备与特种粉体材料攻关、建设增材制造创新中心，推动技术从实验室走向工业化批量应用。</div>
+      <div class='item-source'>来源：<a href='https://www.chinairn.com/news/20261203/153953741.shtml' target='_blank'>中研普华</a><span class='from-tag from-other'>中研普华</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>18</span>
+        <div class='item-title'>
+          <a href='https://mp.weixin.qq.com/s?__biz=MzYyMTQ2NzczOQ==&mid=2247496193&idx=1&sn=cd46e091d6991cf5b421bcf2902a94c8&chksm=fef3522eff900890a8127c7289ca0f938420ce6edf74536c3d26bd142c9a6daa0bae7d1e5637#rd' target='_blank'>🧱 NTT开发阻燃镁合金LPBF工艺，三菱启动铜BJT联合验证</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>12月8日行业简报披露：NTT DATA XAM联合九州大学与AIST攻克镁粉点燃与低沸点气孔难题，开发阻燃镁合金粉末激光粉末床工艺；三菱综合材料与日本酸素签署协议，面向半导体与AI数据中心冷却部件联合验证铜等金属粘结剂喷射3D打印商业化，样品计划在TCT Japan 2026展出。</div>
+      <div class='item-source'>来源：<a href='https://mp.weixin.qq.com/s?__biz=MzYyMTQ2NzczOQ==&mid=2247496193&idx=1&sn=cd46e091d6991cf5b421bcf2902a94c8&chksm=fef3522eff900890a8127c7289ca0f938420ce6edf74536c3d26bd142c9a6daa0bae7d1e5637#rd' target='_blank'>PowderSight/粉邦</a><span class='from-tag from-other'>PowderSight/粉邦</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>19</span>
+        <div class='item-title'>
+          <a href='https://www.ccgp.gov.cn/cggg/zygg/zbgg/202612/t20261209_27848753.htm' target='_blank'>🏫 华中科技大学218.9万元采购绿激光金属3D打印机</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>12月9日中标公告：华中科技大学绿激光金属3D打印机采购项目由深圳希禾增材技术有限公司中标，金额218.9万元，供货型号XH-M350G-2SC一台；合同签订后45天内完成供货安装调试，验收合格后退回预付款保函。</div>
+      <div class='item-source'>来源：<a href='https://www.ccgp.gov.cn/cggg/zygg/zbgg/202612/t20261209_27848753.htm' target='_blank'>中国政府采购网</a><span class='from-tag from-other'>中国政府采购网</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>20</span>
+        <div class='item-title'>
+          <a href='https://sputniknews.cn/20261209/1074545614.html' target='_blank'>🚀 澳洲Hypersonix签第二架DART AE，机身用3D打印耐热合金</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>12月9日澳大利亚Hypersonix公司宣布与五角大楼防务创新小组签署合同，将制造第二架DART AE高超音速飞行器；机身采用耐热金属合金3D打印而成，此前该飞行器在Rocket Lab任务中成功实现亚轨道高超音速飞行、速度数倍音速。公司正提升昆士兰州产能并开拓国际防务市场。</div>
+      <div class='item-source'>来源：<a href='https://sputniknews.cn/20261209/1074545614.html' target='_blank'>俄罗斯卫星通讯社</a><span class='from-tag from-other'>俄罗斯卫星通讯社</span></div>
+    </div>
+    </div>
+    <div class='section-title scenario' id="scenario">
+      <span class='icon'></span>场景×3D打印 Scenario（教育/文创/家居/食品）</div>
+    <div class='scenario-zone'>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>21</span>
+        <div class='item-title'>
+          <a href='https://so.html5.qq.com/page/real/search_news?docid=70000021_6216b18327d51052' target='_blank'>⌚ 小米手表6将发：钛合金3D打印表带入选可选配件</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>小米手表6定档12月10日，采用航天级钛金属中框、1.54英寸AMOLED超窄边屏、峰值亮度3000nits与人工蓝宝石玻璃；表带材质包含氟橡胶与钛合金3D打印版本并支持快拆，体现增材制造在消费电子可穿戴精密结构件上的量产化应用。</div>
+      <div class='item-source'>来源：<a href='https://so.html5.qq.com/page/real/search_news?docid=70000021_6216b18327d51052' target='_blank'>腾讯网</a><span class='from-tag from-other'>腾讯网</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>22</span>
+        <div class='item-title'>
+          <a href='https://3dprint.com/338294/lego-adds-another-3d-printed-part-to-its-new-clock-tower-set/' target='_blank'>🧱 乐高时钟塔套装再添3D打印零件</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>乐高推出Icons系列Clock Tower时钟塔套装，共3264颗粒、纪念品牌20周年，并在套装中加入新的3D打印零件。这是乐高将增材制造用于量产玩具部件的又一案例，延续其用小批量打印件补足传统注塑难以经济覆盖的零件思路。</div>
+      <div class='item-source'>来源：<a href='https://3dprint.com/338294/lego-adds-another-3d-printed-part-to-its-new-clock-tower-set/' target='_blank'>3DPrint.com</a><span class='from-tag from-other'>3DPrint.com</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>23</span>
+        <div class='item-title'>
+          <a href='https://android.icswb.com/h/107351/20261203/1006627.html' target='_blank'>🏺 长沙非遗版权文创登陆日内瓦WIPO展，含3D打印四羊方尊</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>一批长沙版权文创亮相日内瓦WIPO“版权在中国2026”主题展，展品涵盖湘绣、菊花石雕、苎麻织物、长沙窑陶瓷，以及3D打印复刻的四羊方尊模型，展示传统非遗与现代三维数字化、增材制造结合的文创路径。</div>
+      <div class='item-source'>来源：<a href='https://android.icswb.com/h/107351/20261203/1006627.html' target='_blank'>长沙晚报</a><span class='from-tag from-other'>长沙晚报</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>24</span>
+        <div class='item-title'>
+          <a href='https://mall.cnki.net/magazine/Article/CCND/NCRB202612010080.htm' target='_blank'>🛍️ 南昌3D打印解锁消费新场景：商场、科普与个性定制</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>《南昌日报》报道3D打印正走出实验室，进入商场乐园、科技会客厅与写字楼工作室，成为市民休闲消费、亲子科普与个性定制的新选择，反映桌面级设备在教育文创与本地即时制造场景的渗透。</div>
+      <div class='item-source'>来源：<a href='https://mall.cnki.net/magazine/Article/CCND/NCRB202612010080.htm' target='_blank'>南昌日报/知网</a><span class='from-tag from-other'>南昌日报/知网</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>25</span>
+        <div class='item-title'>
+          <a href='https://post.smzdm.com/p/avg6qg57/' target='_blank'>📚 新手实测：拓竹P1S十分钟开箱到首个Benchy</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>用户分享P1S大陆版开箱体验：主体预装，约十分钟完成触摸屏、料盘支架与AMS安装；压力感应自动调平无需手动对零点，256×256×256mm封闭腔体兼顾保温降噪，内置Benchy切片文件开机即打，35分钟完成首件、首层与悬垂表现良好，并给出树状支撑与支撑Z距离设置经验。</div>
+      <div class='item-source'>来源：<a href='https://post.smzdm.com/p/avg6qg57/' target='_blank'>什么值得买</a><span class='from-tag from-other'>什么值得买</span></div>
+    </div>
+    </div>
+    <div class='section-title global' id="global">
+      <span class='icon'></span>海外资讯（国际/3Dnatives/3DPrint.com）</div>
+    <div class='global-zone'>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>26</span>
+        <div class='item-title'>
+          <a href='https://3dprint.com/338283/3d-printing-news-briefs-12-9-2026/' target='_blank'>📰 3DPrint 12月9日简报：钨、无人机部件与航天</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>12月9日简报汇总四条：Metal Powder Works融资扩产金属粉末；LaserBond等应对钨供应紧张；Horizon Microtechnologies在ESA Phi-Lab Austria的IP-MASS项目中扩大高产量聚合物打印与金属化能力；美陆军ARL与ZYLtech合作扩大专利双材料线材生产，用于更耐用的3D打印无人机与地面车辆部件。</div>
+      <div class='item-source'>来源：<a href='https://3dprint.com/338283/3d-printing-news-briefs-12-9-2026/' target='_blank'>3DPrint.com</a><span class='from-tag from-other'>3DPrint.com</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>27</span>
+        <div class='item-title'>
+          <a href='https://spacenews.com/horizon-microtechnologies-targets-constellation-scale-production-as-esa-phi-lab-selection-strengthens-industrialisation-push/' target='_blank'>🛰️ Horizon邀请航天企业共同定义IP-MASS下一批应用</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>在ESA Phi-Lab Austria支持下、由Fraunhofer Austria与Horizon Microtechnologies牵头的IP-MASS放大项目，正邀请航天供应链企业参与定义新应用：将高精度聚合物增材制造与功能性金属化结合，用于卫星星座的屏蔽壳体等无源射频硬件，屏蔽壳体用例目标产能达每年5万件，优先关注年需求至少100件的场景。</div>
+      <div class='item-source'>来源：<a href='https://spacenews.com/horizon-microtechnologies-targets-constellation-scale-production-as-esa-phi-lab-selection-strengthens-industrialisation-push/' target='_blank'>SpaceNews</a><span class='from-tag from-other'>SpaceNews</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>28</span>
+        <div class='item-title'>
+          <a href='https://www.3dnatives.com/en/amt-dyemansion-07122026/' target='_blank'>🔒 AMT停运，DyeMansion接手其蒸汽平滑技术</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>英国后处理系统厂商Additive Manufacturing Technologies(AMT)停止运营，DyeMansion收购其蒸汽平滑(Vapor Smoothing)相关技术。此前AMT在40个国家装机超过900套后处理系统，事件反映聚合物增材后处理市场正在整合。</div>
+      <div class='item-source'>来源：<a href='https://www.3dnatives.com/en/amt-dyemansion-07122026/' target='_blank'>3Dnatives</a><span class='from-tag from-other'>3Dnatives</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>29</span>
+        <div class='item-title'>
+          <a href='https://www.3dnatives.com/en/aon3d-high-temperature-3d-printing-02122026/' target='_blank'>🌡️ AON3D以高温打印机与Basis软件攻坚PEEK可靠性</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>加拿大AON3D面向PEEK、ULTEM、PEKK等高温材料构建工业级打印机Hylo与Basis软件，目标是让打印出的聚合物零件成为工程师无需反复验证即可使用的功能件，重点解决高温材料的工艺稳定性与可重复性。</div>
+      <div class='item-source'>来源：<a href='https://www.3dnatives.com/en/aon3d-high-temperature-3d-printing-02122026/' target='_blank'>3Dnatives</a><span class='from-tag from-other'>3Dnatives</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>30</span>
+        <div class='item-title'>
+          <a href='https://3dprint.com/338346/hi3d-ai-v3-0-flash-new-benchmark-for-speed-affordability-in-3d-generation/' target='_blank'>🧠 Hi3D以18秒/0.003美元刷新AI生成3D模型性价比</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>Math Magic发布Hi3D AI V3.0 Flash，宣称平均18秒生成完整3D几何、最低约0.003美元/模型，主要面向桌面3D打印与快速设计探索；发布期间向付费订阅者赠送100台Snapmaker 3D打印机，并提供年度方案首年七折优惠。</div>
+      <div class='item-source'>来源：<a href='https://3dprint.com/338346/hi3d-ai-v3-0-flash-new-benchmark-for-speed-affordability-in-3d-generation/' target='_blank'>3DPrint.com</a><span class='from-tag from-other'>3DPrint.com</span></div>
+    </div>
+    </div>
+    <div class='section-title feedback' id="feedback">
+      <span class='icon'></span>用户口碑（国外评测/国内实测）</div>
+    <div class='feedback-zone'>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>31</span>
+        <div class='item-title'>
+          <a href='https://robotsforthat.com/robot/sovol-sv08' target='_blank'>🧪 Sovol SV08实测汇总：350mm大幅面与开源Klipper</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>汇总两路独立评测：SV08以529美元提供350×350×345mm成型尺寸、Voron式速度(13分25秒打印速度Benchy)与可改写的开源Klipper，代价是约1小时组装、基础旋钮屏与默认参数需调校；对比封闭多色机型，它是面向愿意折腾的玩家的大幅面高性价比选择。</div>
+      <div class='item-source'>来源：<a href='https://robotsforthat.com/robot/sovol-sv08' target='_blank'>RobotsForThat/评测汇总</a><span class='from-tag from-other'>RobotsForThat/评测汇总</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>32</span>
+        <div class='item-title'>
+          <a href='https://www.tomshardware.com/3d-printing/save-usd340-on-this-anycubic-resin-3d-printer-now-at-its-lowest-ever-price-huge-43-percent-discount-on-this-prosumer-machine-packed-with-features-including-a-heated-vat-and-14k-screen-for-just-usd449-99' target='_blank'>💡 Tom’s Hardware：Anycubic Photon P1降至449.99美元新低</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>Anycubic Photon P1光固化打印机在亚马逊降至449.99美元、较原价789.99美元便宜340美元(43%)并创历史新低。该机获Tom’s Hardware四星评价，配10.1英寸14K单色屏(34微米精度)、可加热至40℃的料槽、Wave Release离型膜降低最多60%剥离应力，并支持双材料打印扩展。</div>
+      <div class='item-source'>来源：<a href='https://www.tomshardware.com/3d-printing/save-usd340-on-this-anycubic-resin-3d-printer-now-at-its-lowest-ever-price-huge-43-percent-discount-on-this-prosumer-machine-packed-with-features-including-a-heated-vat-and-14k-screen-for-just-usd449-99' target='_blank'>Tom’s Hardware</a><span class='from-tag from-other'>Tom’s Hardware</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>33</span>
+        <div class='item-title'>
+          <a href='https://itechdeals.co.uk/?p=19/' target='_blank'>🏆 iTechDeals英国五款机型榜：A1 mini夺魁，P2S因渠道缺失落选</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>榜单按12月9日亚马逊英国价格与评分核查：Bambu A1 mini(£169、4.6星/436评、上月售2000+)为大多数人首选，P1S Combo(£499)适合多色与工程材料，FLASHFORGE AD5X(£299)提供四色；P2S因当日仅找到第三方4.1星/21评的列表未入榜。站点声明未亲自测试产品。</div>
+      <div class='item-source'>来源：<a href='https://itechdeals.co.uk/?p=19/' target='_blank'>iTechDeals UK</a><span class='from-tag from-other'>iTechDeals UK</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>34</span>
+        <div class='item-title'>
+          <a href='https://additiverealm.com/creality-k2-plus-review' target='_blank'>⚖️ K2 Plus八路评测汇总：7.3分，速度快但首层与切片器有短板</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>基于8路独立视频评测与官方规格的汇总给出7.3/10：K2 Plus在表面质量上接近X1 Carbon、基准件快18%-35%，350mm大方腔与最多16色CFS是优势；三位评测者反馈首层不稳定，Creality Print切片器被指缓慢且有bug，多色长 job 的废料槽易堵。站点声明未亲自实测。</div>
+      <div class='item-source'>来源：<a href='https://additiverealm.com/creality-k2-plus-review' target='_blank'>AdditiveRealm</a><span class='from-tag from-other'>AdditiveRealm</span></div>
+    </div>
+    <div class='item'>
+      <div class='item-head'>
+        <span class='num-dot'>35</span>
+        <div class='item-title'>
+          <a href='https://3dprinteddecor.com/?p=14312' target='_blank'>🎨 Anycubic Kobra X评测：299美元四色，ACE Gen2减废81%</a>
+          <span class='score-badge score-badge-a'>✅ A级</span>
+        </div>
+      </div>
+      <div class='item-summary'>评测指出Kobra X把ACE Gen2多色引擎直接装进工具头，缩短耗材路径、相比外置AMS方案减少81.25%换色废料，299美元即具备原生四色并可扩展至19色，25分钟开箱调平；局限是开放式机架不适合大型ABS/ASA打印、NXT切片器功能落后，且自动识别耗材依赖RFID标签。</div>
+      <div class='item-source'>来源：<a href='https://3dprinteddecor.com/?p=14312' target='_blank'>3D Printed Decor</a><span class='from-tag from-other'>3D Printed Decor</span></div>
+    </div>
+    </div>
+<div class='footer'>
+  <p>3D打印行业每日资讯 · 2026年12月10日 （星期四）· 内容日期 2026年12月9日</p>
+  <p>数据来源见各条目标注 · <a href="index.html">返回首页</a></p>
+</div>
+</div>
+</body>
+</html>
