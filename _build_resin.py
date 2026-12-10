@@ -27,13 +27,18 @@ def write(fn, s):
         f.write(s)
 
 
-def jcount(fn):
+def jcount(fn, skip_rejected=False):
     p = os.path.join(BASE, fn)
     if not os.path.exists(p):
         return 0
     try:
         d = json.load(open(p, encoding="utf-8"))
-        return len(d["items"]) if isinstance(d, dict) else len(d)
+        items = d["items"] if isinstance(d, dict) else d
+        if skip_rejected:
+            # 侧栏条数必须与页头「累计 N 条（全量可展示）」同源：
+            # 审核引擎会把跨界重复判 rejected，那些条目页面不展示，不能算进侧栏
+            items = [x for x in items if (x.get("reviewState") or "released") != "rejected"]
+        return len(items)
     except Exception:
         return 0
 
@@ -42,10 +47,12 @@ def counts():
     c = {"K3": 0, "MBOX": 0, "SW": 0, "FC": 0, "H3C": 0, "RESIN": 0}
     c["K3"] = len(re.findall(r'\{id:"K3-', read("creality-k3.html"))) if os.path.exists(os.path.join(BASE, "creality-k3.html")) else 0
     c["H3C"] = len(re.findall(r'"id":"H3C-', read("bambu-h3c.html"))) if os.path.exists(os.path.join(BASE, "bambu-h3c.html")) else 0
-    c["MBOX"] = jcount("_mbox_items.json")
+    # MBOX 计数必须与 mBox 页一致：页面由 _mbox_items_norm.json（并集后的正式表）渲染，
+    # 用原始 _mbox_items.json 会少算（当日采集缺历史条目，2026-12-08 实测 58 vs 60）。
+    c["MBOX"] = jcount("_mbox_items_norm.json")
     c["SW"] = jcount("_sw_items_norm.json")
     c["FC"] = jcount("_fc_items_norm.json")
-    c["RESIN"] = jcount("_resin_items.json")
+    c["RESIN"] = jcount("_resin_items.json", skip_rejected=True)
     return c
 
 

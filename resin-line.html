@@ -69,7 +69,9 @@ a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
 .sec-title::before{content:'';width:3px;height:15px;background:#58a6ff;border-radius:2px}
 .sec-title .sec-note{font-size:11.5px;color:#6e7681;font-weight:400}
 .panel{background:#161b22;border:1px solid #21262d;border-radius:10px;padding:16px;margin-bottom:12px}
-.panel h3{font-size:13px;font-weight:600;color:#c9d1d9;margin:0 0 14px}
+/* overflow:hidden 让 h3 成为 BFC：.note 是右浮动，注文一旦超过一行高度
+   会溢出 h3 盒子压到下面的图表首行（2026-12-10 问题点面板踩到） */
+.panel h3{font-size:13px;font-weight:600;color:#c9d1d9;margin:0 0 14px;overflow:hidden}
 .panel h3 .note{float:right;font-size:11px;font-weight:400;color:#6e7681;letter-spacing:0}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;align-items:start}
 .grid2 > .panel{margin-bottom:0}
@@ -100,7 +102,9 @@ a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
 .brow{display:flex;align-items:center;gap:10px;margin-bottom:9px;font-size:12.5px}
 .brow .nm{width:150px;flex:0 0 150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;color:#c9d1d9}
 .brow .nm:hover{color:var(--blue)}
-.brow .vv{width:80px;text-align:right;color:var(--mu);font-variant-numeric:tabular-nums;font-size:11.5px}
+/* vv 定宽 96 + nowrap：条形归一后 Top1 会跑到 100%，
+   80px 宽度装不下「76 · 5.6%」会折成两行，把行高顶乱 */
+.brow .vv{width:96px;flex:0 0 96px;text-align:right;color:var(--mu);font-variant-numeric:tabular-nums;font-size:11.5px;white-space:nowrap}
 /* 情感结构：K3 stack 五档铺满 + stack-legend 图例（不是分行柱状） */
 .stack{display:flex;height:26px;border-radius:6px;overflow:hidden;background:#21262d}
 .stack > span{display:block;height:100%}
@@ -133,7 +137,9 @@ a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
 .foldrow b{color:#c9d1d9;font-variant-numeric:tabular-nums}
 table{width:100%;border-collapse:collapse;font-size:12px}th,td{border-bottom:1px solid var(--bd);padding:7px 8px;text-align:left}th{color:var(--mu);font-weight:400;font-size:11.5px}td{color:var(--tx)}
 td.num{text-align:right;font-variant-numeric:tabular-nums}
-.badge{display:inline-block;padding:1px 7px;border-radius:10px;font-size:10.5px;border:1px solid var(--bd2);color:var(--mu);margin-right:5px}
+.badge{display:inline-block;padding:1px 7px;border-radius:10px;font-size:10.5px;border:1px solid var(--bd2);color:var(--mu);margin-right:5px;white-space:nowrap}
+/* 渠道覆盖清单的表头较短，允许不折行（矩阵表头是问题点名，不在此列，避免被撑宽） */
+table.ch-tbl th{white-space:nowrap}
 .b-red{color:var(--red);border-color:rgba(248,81,73,.4)}.b-org{color:var(--orange);border-color:rgba(210,153,34,.4)}
 .b-green{color:var(--green);border-color:rgba(63,185,80,.4)}.b-blue{color:var(--blue);border-color:rgba(88,166,255,.4)}
 .b-purple{color:var(--purple);border-color:rgba(188,140,255,.4)}
@@ -196,9 +202,34 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .dbar .flabel{flex:0 0 64px;min-width:64px}
 .dbar .dsub{font-size:12px;font-weight:600;color:var(--tx);margin-right:2px}
 .dhint{margin-left:auto;color:var(--dim);font-size:11px;text-align:right}
-.dsel{background:var(--bg);border:1px solid var(--bd2);border-radius:14px;color:var(--mu);font-size:12px;padding:4px 9px;font-family:inherit;max-width:250px;cursor:pointer}
+/* 问题点下拉：自绘面板，不用原生 <select>（2026-12-10）
+   原生 select 的弹出列表由操作系统绘制，颜色不受 CSS 控制：Windows 深色主题下
+   选项是「浅底 + 灰字」，悬停高亮是系统浅蓝，与页面 GitHub Dark 完全不搭，
+   还会出现选中项看不清的情况。改为 button + 绝对定位面板，颜色全部走本页 token。 */
+.dd{position:relative;display:inline-block}
+.dsel{background:var(--bg);border:1px solid var(--bd2);border-radius:14px;color:var(--mu);font-size:12px;
+  padding:4px 26px 4px 10px;font-family:inherit;max-width:250px;cursor:pointer;text-align:left;
+  display:inline-flex;align-items:center;gap:8px;line-height:1.5;-webkit-appearance:none;appearance:none}
 .dsel:hover{border-color:var(--blue);color:var(--tx)}
 .dsel.on{background:rgba(31,111,235,.18);border-color:var(--blue);color:#79c0ff;font-weight:600}
+.dsel>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dsel::after{content:"";position:absolute;right:11px;top:50%;width:0;height:0;margin-top:-2px;
+  border-left:4px solid transparent;border-right:4px solid transparent;border-top:4.5px solid currentColor;opacity:.7}
+.dd.open .dsel{border-color:var(--blue);color:var(--tx)}
+.dd.open .dsel::after{transform:rotate(180deg);margin-top:-2.5px}
+.dd-panel{position:absolute;z-index:80;top:calc(100% + 6px);left:0;min-width:100%;width:max-content;max-width:340px;
+  max-height:326px;overflow-y:auto;background:#11161d;border:1px solid #30363d;border-radius:10px;
+  box-shadow:0 14px 34px rgba(0,0,0,.62);padding:5px;display:none}
+.dd.open .dd-panel{display:block}
+.dd-panel::-webkit-scrollbar{width:8px}
+.dd-panel::-webkit-scrollbar-thumb{background:#30363d;border-radius:4px}
+.dd-item{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;font-size:12px;
+  color:#adbac7;cursor:pointer;white-space:nowrap;user-select:none}
+.dd-item:hover{background:rgba(31,111,235,.16);color:#e6edf3}
+.dd-item.on{background:rgba(31,111,235,.22);color:#79c0ff;font-weight:600}
+.dd-item .dd-n{margin-left:auto;padding-left:10px;font-size:11px;color:#6e7681;font-variant-numeric:tabular-nums}
+.dd-item.on .dd-n{color:#79c0ff}
+.dd-item .dd-ck{flex:0 0 10px;font-size:10px;color:#3fb950}
 .dbar .chip .n{font-size:10.5px;color:var(--dim);font-variant-numeric:tabular-nums}
 .dbar .chip.on .n{color:#79c0ff}
 .db-csv .chip{font-size:11px;padding:2.5px 9px}
@@ -334,11 +365,11 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     <a class="nav-item" href="3d_printer_brands_v2.html"><span class="nav-icon">🏭</span>品牌总览</a>
     <a class="nav-item" href="user-complaints.html"><span class="nav-icon">💬</span>用户反馈</a>
     <a class="nav-item sub " href="creality-k3.html"><span class="nav-icon">🖨️</span>K3 专栏<span style="margin-left:auto;font-size:10px;color:#6e7681;font-variant-numeric:tabular-nums">575</span></a>
-    <a class="nav-item sub " href="creality-mbox.html"><span class="nav-icon">📦</span>mBox 专栏<span style="margin-left:auto;font-size:10px;color:#6e7681;font-variant-numeric:tabular-nums">62</span></a>
-    <a class="nav-item sub " href="software-columns.html"><span class="nav-icon">🧩</span>软件专栏<span style="margin-left:auto;font-size:10px;color:#6e7681;font-variant-numeric:tabular-nums">605</span></a>
-    <a class="nav-item sub " href="fullcolor-columns.html"><span class="nav-icon">🎨</span>全彩专栏<span style="margin-left:auto;font-size:10px;color:#6e7681;font-variant-numeric:tabular-nums">72</span></a>
+    <a class="nav-item sub " href="creality-mbox.html"><span class="nav-icon">📦</span>mBox 专栏<span style="margin-left:auto;font-size:10px;color:#6e7681;font-variant-numeric:tabular-nums">59</span></a>
+    <a class="nav-item sub " href="software-columns.html"><span class="nav-icon">🧩</span>软件专栏<span style="margin-left:auto;font-size:10px;color:#6e7681;font-variant-numeric:tabular-nums">581</span></a>
+    <a class="nav-item sub " href="fullcolor-columns.html"><span class="nav-icon">🎨</span>全彩专栏<span style="margin-left:auto;font-size:10px;color:#6e7681;font-variant-numeric:tabular-nums">67</span></a>
     <a class="nav-item sub " href="bambu-h3c.html"><span class="nav-icon">🎋</span>H3C 专栏<span style="margin-left:auto;font-size:10px;color:#6e7681;font-variant-numeric:tabular-nums">344</span></a>
-    <a class="nav-item sub active" href="resin-line.html"><span class="nav-icon">💧</span>光固化专栏<span style="margin-left:auto;font-size:10px;color:#6e7681;font-variant-numeric:tabular-nums">1386</span></a>
+    <a class="nav-item sub active" href="resin-line.html"><span class="nav-icon">💧</span>光固化专栏<span style="margin-left:auto;font-size:10px;color:#6e7681;font-variant-numeric:tabular-nums">1365</span></a>
     <a class="nav-item" href="slicing-params.html"><span class="nav-icon">⚙️</span>切片参数速查</a>
   </div>
   <div class="sidebar-footer">
@@ -392,7 +423,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   <h2 class="sec-title">明细反馈流<span class="sec-note">当前筛选下的逐条明细 · 按发布日倒序 · 卡片即一条，与上方面板同一筛选口径 · 每页 50 条</span><button class="exp-btn" id="expOpen" type="button">批量导出</button></h2>
   <div class="dbar" id="detailBar">
     <div class="drow" id="dChips"></div>
-    <div class="drow"><span class="flabel">检索</span><input class="qbox" id="dq" placeholder="记录编号 / 标题 / 原文 / 链接 · 与顶部检索同一状态"><span class="chip" data-act="reset">清空全部筛选</span><span class="mini dhint" id="dHint"></span></div>
+    <div class="drow"><span class="flabel">检索</span><input class="qbox" id="dq" placeholder="记录编号 / 标题 / 原文 / 链接" title="与顶部检索同一状态，两处输入互相同步"><span class="chip" data-act="reset">清空全部筛选</span><span class="mini dhint" id="dHint"></span></div>
     <div class="drow db-csv" id="exportFields"></div>
   </div>
   <div class="count-line"><span>命中 <b id="hitCount">0</b> 条</span><span class="mini" id="filterHit"></span></div>
@@ -541,8 +572,12 @@ function match(x){
 function filtered(){ return ITEMS.filter(match); }
 function countBy(list,fn){ var m={}; list.forEach(function(x){ var k=fn(x)||"未知"; m[k]=(m[k]||0)+1; }); return m; }
 function sorted(m){ return Object.keys(m).sort(function(a,b){return m[b]-m[a];}); }
-function barRow(name,val,total,color,act,attr,color2){
-  var w=total>0?Math.max(2,val*100/total):0;
+/* 条形行：width 默认按「总量」算占比；传 norm 时按 Top1 归一（用于长尾榜，见问题点 Top）。
+   0 值必须不画条——原实现 Math.max(2,...) 会给 0 也画 2% 的短条，
+   页面上等于「明明 0 条，却看起来有一点」，是视觉假阳性。 */
+function barRow(name,val,total,color,act,attr,color2,norm){
+  var base=(norm&&norm>0)?norm:total;
+  var w=(base>0&&val>0)?Math.max(1.2,val*100/base):0;
   var bg=color2?'linear-gradient(90deg,'+color+','+color2+')':color;
   return '<div class="brow"><span class="nm"'+(act?' data-act="'+act+'" '+attr:'')+'>'+esc(name)+'</span>'+
     '<span class="bar"><i style="width:'+w+'%;background:'+bg+'"></i></span>'+
@@ -650,7 +685,7 @@ function renderFilters(){
      '<span class="chip" data-act="reset">清空筛选</span>';
   if(S.problem) h+='<span class="chip on" data-act="set" data-k="problem" data-v="">问题点：'+esc(S.problem)+' ✕</span>';
   if(S.bucket) h+='<span class="chip on" data-act="set" data-k="bucket" data-v="">时间桶：'+esc(S.bucket)+' ✕</span>';
-  h+='<span class="mini" id="filterHit"></span></div>';
+  h+='</div>';
   el.innerHTML=h;
   var q=document.getElementById("q");
   q.oninput=function(){ S.q=this.value; S.page=1; renderAll(true); };
@@ -686,14 +721,23 @@ function dProblemSelect(){
   // 出现「下拉显示全部、实际仍在按问题点过滤」的状态错位。
   if(S.problem && S.problem!=="__none__" && !(S.problem in cnt)) cnt[S.problem]=0;
   var names=Object.keys(cnt).sort(function(a,b){ return cnt[b]-cnt[a]; });
-  var h='<div class="frow"><span class="flabel">问题点</span>'+
-    '<select class="dsel'+(S.problem?" on":"")+'" data-sel="problem" title="按受控问题点词表筛选，按条去重">'+
-    '<option value=""'+(S.problem?"":" selected")+'>全部问题点 · '+base.length+'</option>'+
+  var curName=!S.problem?"全部问题点":(S.problem==="__none__"?"未标注问题点":S.problem);
+  var curN=!S.problem?base.length:(S.problem==="__none__"?none:(cnt[S.problem]||0));
+  var items='<div class="dd-item'+(!S.problem?" on":"")+'" data-act="ddpick" data-v=""><span class="dd-ck">'+
+    (!S.problem?"✓":"")+'</span><span>全部问题点</span><span class="dd-n">'+base.length+'</span></div>'+
     names.map(function(p){
-      return '<option value="'+esc(p)+'"'+(S.problem===p?" selected":"")+'>'+esc(p)+' · '+cnt[p]+'</option>';
+      return '<div class="dd-item'+(S.problem===p?" on":"")+'" data-act="ddpick" data-v="'+esc(p)+'" title="'+esc(p)+'">'+
+        '<span class="dd-ck">'+(S.problem===p?"✓":"")+'</span><span>'+esc(p)+'</span>'+
+        '<span class="dd-n">'+cnt[p]+'</span></div>';
     }).join("")+
-    '<option value="__none__"'+(S.problem==="__none__"?" selected":"")+'>未标注问题点 · '+none+'</option>'+
-    '</select><span class="mini">按条去重，不是提及次数</span></div>';
+    '<div class="dd-item'+(S.problem==="__none__"?" on":"")+'" data-act="ddpick" data-v="__none__">'+
+    '<span class="dd-ck">'+(S.problem==="__none__"?"✓":"")+'</span><span>未标注问题点</span><span class="dd-n">'+none+'</span></div>';
+  var h='<div class="frow"><span class="flabel">问题点</span>'+
+    '<div class="dd" id="ddProblem">'+
+      '<button type="button" class="dsel'+(S.problem?" on":"")+'" data-act="dd" title="按受控问题点词表筛选，按条去重">'+
+        '<span>'+esc(curName)+' · '+curN+'</span></button>'+
+      '<div class="dd-panel" role="listbox" aria-label="问题点筛选">'+items+'</div>'+
+    '</div><span class="mini">按条去重，不是提及次数</span></div>';
   return h;
 }
 /* 明细时间筛选：预设 chip 与顶部「时间范围」共用 S.range（同一状态，避免两套打架）；
@@ -785,7 +829,7 @@ function renderKPI(){
     ["负面占比",vvf>0?pct(vneg,vvf):"—","负面+非常负面 "+vneg+" / "+vvf+" 有效样本"+(v>vvf?" · 全量对照 "+pct(neg,v):"")],
     ["P0 风险",p0,"按书面规则判定 · 仅标记留痕，不做自动触达"],
     ["机型覆盖",nModel+" / "+pool.length,nBrand+" 个品牌有数据 · 机型归属按词边界匹配"],
-    ["竞品样本",cmpItems.length,"对比语境 "+nCmpMent+" 条点名 "+nCmpBrand+" 个竞品机型 · 水位表见「竞品口碑水位」"]
+    ["竞品样本",cmpItems.length,"竞品品牌归属 · 对比语境 "+nCmpMent+" 条点名 "+nCmpBrand+" 个机型"]
   ];
   document.getElementById("kpis").innerHTML=boxes.map(function(b){
     var color=b[0]==="P0 风险"&&b[1]>0?"var(--red)":"var(--tx)";
@@ -820,10 +864,14 @@ function renderProb(){
   var f=filtered(), m={};
   f.forEach(function(x){ arr(x.problemPoints).forEach(function(p){ m[p]=(m[p]||0)+1; }); });
   var ks=sorted(m);
-  document.getElementById("denProb").textContent="分母 = 当前筛选 "+f.length+" 条 · 一条可命中多类，合计可大于样本数";
-  document.getElementById("prob").innerHTML=ks.length?ks.map(function(k){
-    return barRow(k,m[k],f.length,"#b06a12","problem",'data-v="'+esc(k)+'"',"#ef9f27");
-  }).join(""):empty("当前筛选无问题点标注");
+  /* 条形按 Top1 归一（2026-12-10）：问题点是最长尾的维度，Top1 也只占全量 5%~6%，
+     按全量算占比时 12 条全是同一长度的短墩，看不出彼此差异。归一后条形读结构，
+     右侧数字仍是「条数 · 占全量比」，口径不变。 */
+  var mx=ks.length?m[ks[0]]:1;
+  document.getElementById("denProb").textContent="分母 "+f.length+" 条 · 条形按 Top1 归一";
+  document.getElementById("prob").innerHTML=ks.length?(ks.map(function(k){
+    return barRow(k,m[k],f.length,"#b06a12","problem",'data-v="'+esc(k)+'"',"#ef9f27",mx);
+  }).join("")+'<div class="mini" style="margin-top:8px">条形按 Top1 归一，用于看类目之间的相对高低；右侧数字为<b>条数 · 占全量比</b>。一条可命中多类，故各类合计可大于样本数。</div>'):empty("当前筛选无问题点标注");
 }
 
 function renderSrc(){
@@ -1022,11 +1070,12 @@ function renderChannels(){
   var ch=META.channels||[], byKey={}; ITEMS.forEach(function(x){byKey[x.channel]=(byKey[x.channel]||0)+1;});
   var lab={auto:"自动可达",partial:"部分可达",needs_key:"待凭据",blocked:"已封锁",manual:"人工补录",login_wall:"登录墙",unavailable:"不可得"};
   var col={auto:"b-green",partial:"b-blue",needs_key:"b-blue",blocked:"b-red",manual:"b-org",login_wall:"b-org",unavailable:"b-red"};
-  var h='<table><thead><tr><th>渠道</th><th>状态</th><th>本期条数</th><th>说明</th></tr></thead><tbody>';
+  var h='<table class="ch-tbl"><thead><tr><th>渠道</th><th>状态</th><th>本期条数</th><th>说明</th></tr></thead><tbody>';
   ch.forEach(function(c){
     var n=byKey[c.key]||0;
+    var note=String(c.note||"");
     h+='<tr><td>'+esc(c.name)+'</td><td><span class="badge '+(col[c.state]||"")+'">'+esc(lab[c.state]||c.state)+'</span></td>'+
-       '<td class="num">'+n+'</td><td class="mini">'+esc((c.note||"").slice(0,46))+'</td></tr>';
+       '<td class="num">'+n+'</td><td class="mini">'+esc(note.slice(0,46))+(note.length>46?'…':'')+'</td></tr>';
   });
   var pa=META.paidAdapters||[];
   if(pa.length) h+='<div class="mini" style="margin-top:10px"><b>商业数据源适配层（预留，本批未采购）</b>：'+pa.map(function(p){return esc(p.name)+"（"+esc(p.state)+"）";}).join(" · ")+'</div>';
@@ -1375,18 +1424,33 @@ document.addEventListener("click",function(e){
        seg:"all",signal:"all",intake:"all",form:"all",page:1};
     var dq0=document.getElementById("dq"); if(dq0){ dq0.value=""; }
     renderAll();
+  }else if(act==="dd"){
+    /* 自绘下拉开关：同一时刻只允许开一个，避免两个面板叠在一起 */
+    var box=t.parentNode, wasOpen=box.classList.contains("open");
+    var opened=document.querySelectorAll(".dd.open");
+    for(var oi=0;oi<opened.length;oi++) opened[oi].classList.remove("open");
+    if(!wasOpen){
+      box.classList.add("open");
+      var panel=box.querySelector(".dd-panel"), on=panel?panel.querySelector(".dd-item.on"):null;
+      if(on && on.offsetTop>panel.clientHeight-40) panel.scrollTop=on.offsetTop-panel.clientHeight+40;
+    }
+  }else if(act==="ddpick"){
+    S.problem=t.getAttribute("data-v")||""; S.page=1; renderAll();
   }else if(act==="field"){
     var key=t.getAttribute("data-v"); S.fields[key]=!S.fields[key]; renderExportFields();
   }else if(act==="csv"){ exportCSV(); }
 });
-/* 明细定位条的下拉（问题点）：下拉用 change 而不是 click，否则 native select 会吞掉点击 */
-document.addEventListener("change",function(e){
-  var t=e.target&&e.target.closest?e.target.closest("[data-sel]"):null; if(!t) return;
-  var k=t.getAttribute("data-sel"), v=t.value||"";
-  S[k]=v;
-  if(k==="scope" && v==="valid") S.vol="all";
-  S.page=1;
-  renderAll();
+/* 自绘下拉：点面板外任意处 / 按 Esc 收起（注册在 data-act 委托之后，
+   这样先由上面的开关逻辑加 open，再走这里判断，不会被自己关掉） */
+document.addEventListener("click",function(e){
+  var opened=document.querySelectorAll(".dd.open"); if(!opened.length) return;
+  var inside=e.target&&e.target.closest?e.target.closest(".dd"):null;
+  for(var i=0;i<opened.length;i++){ if(!inside||opened[i]!==inside) opened[i].classList.remove("open"); }
+});
+document.addEventListener("keydown",function(e){
+  if(e.key!=="Escape") return;
+  var opened=document.querySelectorAll(".dd.open");
+  for(var i=0;i<opened.length;i++) opened[i].classList.remove("open");
 });
 /* 明细检索框与顶部检索是同一个状态，两处互相同步，不新建第二套关键词 */
 var dqEl=document.getElementById("dq");

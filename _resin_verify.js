@@ -100,8 +100,9 @@ ok(/class="chip kind"/.test(code) && /mchip/.test(code), 'E8 明细卡为 K3 kin
 /* 2026-11-13 F 批：明细反馈流补筛选框（顶部没有的维度，与顶部同一套状态联动） */
 ok(/id="detailBar"/.test(html) && /id="dChips"/.test(html), 'F1 明细区有独立定位条容器');
 ok(/function renderDetailBar/.test(code) && /function dimOK/.test(code), 'F2 明细定位条渲染函数与维度判定函数存在');
-ok(/data-act="dset"/.test(code) && /data-sel="problem"/.test(code), 'F3 明细定位条 chip 与问题点下拉均已绑定');
-ok(/addEventListener\("change"/.test(code), 'F4 问题点下拉用 change 事件，不被 click 吞掉');
+ok(/data-act="dset"/.test(code) && /data-act="ddpick"/.test(code), 'F3 明细定位条 chip 与问题点下拉均已绑定');
+ok(/data-act="dd"/.test(code) && /data-act="ddpick"/.test(code) && /querySelectorAll\("\.dd\.open"\)/.test(code), 'F4 问题点下拉为自绘面板：开关 / 选中 / 点外部收起三条路径齐全');
+ok(!/<select/.test(code) && /\.dd-panel\{/.test(html), 'F4b 明细定位条不再用原生 select（弹层颜色不可控）');
 ok(/CSV 列/.test(code) && /非筛选条件/.test(code), 'F5 导出字段标为 CSV 列，避免误认为筛选控件');
 ok(/id="dq"/.test(html) && /S\.q=this\.value/.test(code), 'F6 明细检索框与顶部检索同一状态');
 ok(!/<select[^>]*data-sel="(brand|model|region|source)"/.test(code), 'F7 顶部 8 个维度仍为 chip 平铺，未改成下拉');
@@ -230,6 +231,21 @@ ok(/else if\(act==="page"\)\{[\s\S]{0,220}?renderCards\(\);/.test(code),
 ok(/if\(S\.page>pc\) S\.page=pc;/.test(code), 'P6 页码越界自动夹回末页');
 ok((code.match(/S\.page=1;/g) || []).length >= 5, 'P7 筛选变化即回第 1 页（多入口覆盖）',
    'n=' + (code.match(/S\.page=1;/g) || []).length);
+
+/* 2026-12-10 视觉修复：下拉配色 / 0 值假条 / 徽标折行 / 重复 id */
+ok(/class="dd-panel"/.test(code) && /class="dd-item/.test(code),
+   'V1 问题点下拉为自绘面板（原生 select 弹层配色不可控）');
+ok(!/<select class="dsel/.test(code), 'V2 已无原生 select 残留');
+ok(/\(base>0&&val>0\)\?Math\.max\(1\.2,val\*100\/base\):0/.test(code),
+   'V3 0 值不画条形（原实现会给 0 画 2% 假条）');
+ok(/\.badge\{[^}]*white-space:nowrap/.test(html), 'V4 渠道状态徽标不折行');
+ok(/\.panel h3\{[^}]*overflow:hidden/.test(html), 'V5 面板 h3 成 BFC（右浮动注文不压图表）');
+(function(){
+  const ids = (html.match(/\bid="([A-Za-z0-9_-]+)"/g) || []);
+  const seen = {}, dup = [];
+  ids.forEach(function(s){ const k = s.slice(4, -1); if (seen[k]) dup.push(k); seen[k] = 1; });
+  ok(!dup.length, 'V6 页面无重复 id', dup.join(','));
+})();
 
 console.log('\nVERIFY: ' + pass + ' PASS / ' + fail + ' FAIL');
 process.exit(fail ? 1 : 0);

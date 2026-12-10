@@ -16,6 +16,10 @@ const document = {
   getElementById(id) { if (!els[id]) els[id] = mk(); return els[id]; },
   addEventListener(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); },
   createElement() { return mk(); },
+  /* 自绘下拉（2026-12-10）用 querySelectorAll 做「点外部关闭」，
+     假 DOM 必须实现它，否则会抛 not a function 把后面所有断言带崩 */
+  querySelectorAll() { return []; },
+  querySelector() { return null; },
   body: { appendChild() {}, removeChild() {} },
   activeElement: null
 };
@@ -92,7 +96,7 @@ ok(/全部品牌/.test(els.filters.innerHTML) && /未标注品牌/.test(els.filt
 /* 2026-11-13 F 批：明细反馈流补筛选框 */
 ok(/明细定位/.test(els.dChips.innerHTML), 'F1 明细定位条标题已渲染');
 ok(['情感','问题点','生命周期','对比语境','P0','声量口径'].every(function(k){ return els.dChips.innerHTML.indexOf(k)>=0; }), 'F2 六个补充维度齐全');
-ok(/data-sel="problem"/.test(els.dChips.innerHTML) && /<select/.test(els.dChips.innerHTML), 'F3 问题点下拉已渲染');
+ok(/data-act="ddpick"/.test(els.dChips.innerHTML) && /class="dd-panel"/.test(els.dChips.innerHTML), 'F3 问题点下拉已渲染（自绘面板）');
 ok((els.dChips.innerHTML.match(/class="chip[^"]*" data-act="dset"/g) || []).length >= 12, 'F4 维度 chip 平铺且带计数');
 ok(/class="n"/.test(els.dChips.innerHTML), 'F5 每个 chip 带「选它之后还剩几条」');
 
