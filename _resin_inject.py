@@ -40,6 +40,7 @@ LIFECYCLE_HISTORY = os.path.join(BASE, "_resin_lifecycle_history.json")
 # 所以改别名表或扩机型谱系后，历史条目的归属会自动纠正，不需要清空 seen 重采。
 import _resin_models as RM
 import _resin_segment as SEG
+import _resin_form as FORM
 
 
 def brief(text, n=90):
@@ -309,6 +310,7 @@ def main():
         # 业务线两维：productLine（口腔 vs 通用）由机型判，customerType（消费 vs 行业）由语境判。
         # 两者正交——消费与行业共用同一批设备，压成一个字段必然误判。
         seg_r = SEG.classify(fulltext, mcode, mbrand)
+        _form = FORM.classify_form(c)
 
         row = {
             "id": uid,
@@ -364,6 +366,10 @@ def main():
             "reviewNote": lab.get("reviewNote"),
             "lifecycle": lab.get("lifecycle", "新出现"),
             "isPromo": c.get("isPromo", False),
+            # 内容形态（2026-12-10）：带货/官方教程不再一票扣下，改为打标签可见可筛，
+            # 但恒不计声量（isValidItem 仍看 isPromo / sourceType）。
+            "contentForm": _form[0],
+            "contentFormName": _form[1],
             "noiseFlags": c.get("noiseFlags", []),
             "competitorMentioned": comp_other,
             "ownMentioned": own_named,
@@ -400,7 +406,8 @@ def main():
     # 口径：页面披露的「有效样本」「待复核」都只针对实际展示的条目（扣下的不进分母，
     # 也不该出现在「本页 N 条待复核」里，否则读者会去找根本看不到的条目）。
     shown = [x for x in items if x.get("reviewState", "released") != "rejected"]
-    valid = [x for x in shown if x["countInVolume"] and not x["isPromo"] and x["sourceType"] not in ("官方", "媒体")]
+    valid = [x for x in shown if x["countInVolume"] and not x["isPromo"]
+             and x["sourceType"] not in ("官方", "媒体") and x.get("contentForm") != "promo"]
     review = [x for x in shown if x["needsReview"]]
 
     meta = {
@@ -441,6 +448,8 @@ def main():
             "competitorMentioned": sum(1 for x in items if x.get("competitorMentioned")),
         },
         "paidAdapters": CFG.get("paidAdapters", []),
+        # 内容形态声明：页面 chip 与卡片角标都由这里驱动，加形态只改配置
+        "contentForms": FORM.all_forms(),
         "modelListUnconfirmed": any(not m["confirmed"] for m in CFG["models"]),
         "disclaimer": "情感与问题点为逐条语义复核结果（AI 辅助，非需求方签字），保留改判通道；入库样本 ≠ 全量口碑，禁止外推。",
         "translationNotice": "海外原文保留原文与直链，中文译文与摘要由 _resin_tr.json 提供；缺失条目标「译文待补」，不编造译文。",
@@ -458,6 +467,7 @@ def main():
             "translationStatus", "sentiment", "confidence", "problemPoints", "isP0", "sourceType",
             "heat", "replyCount", "collectMethod", "batchKind", "entryKind", "countInVolume",
             "reviewGrade", "needsReview", "labelSource", "lifecycle", "isPromo", "noiseFlags",
+            "contentForm", "contentFormName",
             "competitorMentioned", "ownMentioned", "comparisonContext", "screenshot"]
     with open(CSVOUT, "w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")

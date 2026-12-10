@@ -110,7 +110,10 @@ def gate1(items):
             out[i] = ("reject", "空文本或超短（%d 字，低于 40）" % n)
             continue
         if x.get("isPromo"):
-            out[i] = ("reject", "纯促销/带货内容")
+            # 2026-12-10 起不再一票拒收：带货/投放内容本身是「我方被带了多少货」的
+            # 投放信号，扣下等于把它丢掉。改为内容形态标签（contentForm=promo），
+            # 页面可见可筛，但恒不计入声量（isValidItem 仍排除 isPromo）。
+            out[i] = ("pass", "")
             continue
         author = (x.get("author") or "").strip().lower()
         nt = _norm_title(x.get("title"))
@@ -127,6 +130,10 @@ def gate1(items):
 # ---------------------------------------------------------------- G2 质检
 def gate2(x, vocab):
     """问题点受控词表 + 情感/置信度一致性。返回 (verdict, reason)。"""
+    # 带货/投放内容（2026-12-10）：恒不计声量，标注精度不影响任何分母，不必因
+    # 置信度低或「负面无问题点」扣下——扣下反而让投放信号从页面上消失。
+    if x.get("isPromo"):
+        return ("pass", "")
     pts = x.get("problemPoints") or []
     if isinstance(pts, str):
         pts = [pts]
@@ -147,8 +154,13 @@ def gate2(x, vocab):
 # ---------------------------------------------------------------- G3 发布
 def gate3(x):
     """译文闸门 + P0 人工确认。返回 (verdict, reason)。"""
-    # 只有计入情感分母的条目才必须可读；不计入的保留原文即可
-    if x.get("countInVolume") and x.get("translationStatus") == "译文待补":
+    # 只有计入情感分母的条目才必须可读；不计入的保留原文即可。
+    # 谓词与页面 isValidItem 一致（含 isPromo / 官方媒体），否则带货条目会被
+    # 误判成「计入分母却无译文」而扣下（2026-12-10 实测 2 条）。
+    _in_vol = (x.get("countInVolume") and not x.get("isPromo")
+               and x.get("sourceType") not in ("官方", "媒体")
+               and x.get("contentForm") != "promo")
+    if _in_vol and x.get("translationStatus") == "译文待补":
         return ("hold", "计入分母但译文待补，读者无法核对原文")
     if x.get("isP0") and (x.get("reviewGrade") or "") == "待复核":
         return ("hold", "P0 条目待人工确认")
@@ -198,7 +210,8 @@ def run(write=True):
     # 「计入声量 391」会和 KPI「有效样本 390」差一条，读者会当成 bug。
     def _in_vol(x):
         return (x.get("countInVolume") and not x.get("isPromo")
-                and x.get("sourceType") not in ("官方", "媒体"))
+                and x.get("sourceType") not in ("官方", "媒体")
+                and x.get("contentForm") != "promo")
 
     released_in_volume = sum(1 for x in items
                              if states.get(x.get("id"), {}).get("state") == "released"

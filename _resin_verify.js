@@ -153,7 +153,7 @@ ok((data.items || []).every(function(x){ return rvStates.indexOf(x.reviewState) 
 ok(!!(data.meta && data.meta.reviewEngine && data.meta.reviewEngine.counts),
    'R2 meta.reviewEngine 统计已注入');
 ok(/reviewState \|\| "released"\) !== "rejected"/.test(code),
-   'R3 页面 ITEMS 过滤 rejected（纯促销/跨帖重复不进 KPI）');
+   'R3 页面 ITEMS 过滤 rejected（跨帖重复不进 KPI）');
 ok(/已扣下/.test(code) && /待确认/.test(code),
    'R4 更新条披露扣下与待确认条数');
 ok(/var ITEMS_ALL/.test(code), 'R5 保留原始条数供披露（ITEMS_ALL）');
@@ -198,6 +198,38 @@ ok(/dChips\("intake","入库类型"/.test(code) && /\["backfill","历史回填�
 ok(/if\(k==="intake"\)/.test(code), 'H2 入库类型并入统一谓词 dimOK');
 ok(/历史回填 <b>/.test(code), 'H3 更新条披露回填条数与窗口');
 ok(/趋势与「新增」口径需剔除回填条目后再看/.test(code), 'H4 明示回填不能读成口碑变化');
+
+/* 2026-12-10 内容形态：带货/官方教程 不扣下，改标签，但恒不计声量 */
+ok(/form:"all"/.test(code), 'T1 全局状态含内容形态（默认全部）');
+ok(/if\(k==="form"\) return v==="all" \? true : \(x\.contentForm\|\|"discuss"\)===v;/.test(code),
+   'T2 内容形态并入统一谓词 dimOK');
+ok(/dChips\("form","内容形态"/.test(code), 'T3 明细定位条提供内容形态筛选');
+ok(/function formChip\(x\)/.test(code) && /ftag ftag-/.test(code), 'T4 卡片渲染内容形态角标');
+ok(!/纯促销\/带货内容/.test(code), 'T5 「纯促销」不再是拒收理由（改为标签）');
+ok((data.meta.contentForms || []).length >= 6, 'T6 meta.contentForms 已注入页面',
+   'n=' + (data.meta.contentForms || []).length);
+const promoItems = (data.items || []).filter(function(x){ return x.contentForm === 'promo'; });
+ok(promoItems.length > 0
+   && promoItems.every(function(x){ return x.reviewState === 'released'; }),
+   'T7 带货条目已全部放行入页（可见可筛）', 'promo=' + promoItems.length);
+ok(promoItems.every(function(x){
+     return !(x.countInVolume && !x.isPromo && x.sourceType !== '官方' && x.sourceType !== '媒体');
+   }), 'T8 带货条目恒不计入声量（分母不变）');
+ok((data.items || []).every(function(x){ return !!x.contentForm; }),
+   'T9 每条都有内容形态标签（含 discuss 兜底桶）');
+
+/* 2026-12-10 明细分页：每页 50，分页只切明细，不动分母 */
+ok(/var PAGE_SIZE = 50;/.test(code), 'P1 每页条数为 50（显式常量）');
+ok(/id="pagerTop"/.test(html) && /id="pagerBottom"/.test(html), 'P2 上下两组分页条容器存在');
+ok(/function pagerHTML\(total\)/.test(code) && /data-act="page"/.test(code),
+   'P3 分页条可点且带页码窗口');
+ok(/all\.slice\(\(S\.page-1\)\*PAGE_SIZE, S\.page\*PAGE_SIZE\)/.test(code),
+   'P4 明细按「页码 × 每页 50」切片渲染');
+ok(/else if\(act==="page"\)\{[\s\S]{0,220}?renderCards\(\);/.test(code),
+   'P5 翻页只重渲染明细区（不重算 KPI / 面板分母）');
+ok(/if\(S\.page>pc\) S\.page=pc;/.test(code), 'P6 页码越界自动夹回末页');
+ok((code.match(/S\.page=1;/g) || []).length >= 5, 'P7 筛选变化即回第 1 页（多入口覆盖）',
+   'n=' + (code.match(/S\.page=1;/g) || []).length);
 
 console.log('\nVERIFY: ' + pass + ' PASS / ' + fail + ' FAIL');
 process.exit(fail ? 1 : 0);

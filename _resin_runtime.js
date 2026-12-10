@@ -8,12 +8,16 @@ let pass = 0, fail = 0;
 function ok(c, n, x) { if (c) { pass++; console.log('  PASS  ' + n); } else { fail++; console.log('  FAIL  ' + n + (x ? ' :: ' + x : '')); } }
 
 const els = {};
+/* 记录事件监听器：J9 需要真实走一遍「点 chip → 回第 1 页」的委托路径，
+   否则分页复位只能靠读源码断言，测不出回归 */
+const listeners = {};
 function mk() { return { innerHTML: '', textContent: '', oninput: null, style: {}, setAttribute() {}, getAttribute() {} }; }
 const document = {
   getElementById(id) { if (!els[id]) els[id] = mk(); return els[id]; },
-  addEventListener() {},
+  addEventListener(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); },
   createElement() { return mk(); },
-  body: { appendChild() {}, removeChild() {} }
+  body: { appendChild() {}, removeChild() {} },
+  activeElement: null
 };
 const sandbox = {
   document, console, Date, Math, JSON, String, Number, Array, Object, Boolean, RegExp,
@@ -95,7 +99,8 @@ ok(/class="n"/.test(els.dChips.innerHTML), 'F5 每个 chip 带「选它之后还
 if (!runErr) {
   const f = sandbox.filtered();
   const cards = (els.cards.innerHTML.match(/class="card(?:"| p0")/g) || []).length;
-  ok(cards === f.length, '所见即所得：明细卡片数 = 筛选命中数', cards + ' vs ' + f.length);
+  ok(cards === Math.min(f.length, sandbox.PAGE_SIZE),
+     '所见即所得：第 1 页卡片数 = min(筛选命中数, 每页 50)', cards + ' / total ' + f.length);
   const kpiVol = (els.kpis.innerHTML.match(/<div class="k-value"[^>]*>(\d+|—)<\/div>/) || [])[1];
   ok(kpiVol === String(f.length), 'KPI 总声量与筛选结果一致', kpiVol + ' vs ' + f.length);
 
@@ -106,7 +111,7 @@ if (!runErr) {
   const negN = sandbox.filtered().length;
   ok(negN > 0 && negN < baseN, 'F6 情感维度联动生效', baseN + ' -> ' + negN);
   const cardN2 = (els.cards.innerHTML.match(/class="card(?:"| p0")/g) || []).length;
-  ok(cardN2 === negN, 'F7 明细卡数随情感筛选同步', cardN2 + ' vs ' + negN);
+  ok(cardN2 === Math.min(negN, sandbox.PAGE_SIZE), 'F7 明细卡数随情感筛选同步（含分页上限）', cardN2 + ' vs ' + negN);
 
   sandbox.S.sentiment = 'all'; sandbox.S.ctx = 'yes'; sandbox.renderAll();
   const ctxN = sandbox.filtered().length;
@@ -265,6 +270,55 @@ try {
   ok(bf === 0 || fn + bf === sandbox.ITEMS.length, 'H6 本批新增 + 历史回填 = 全量',
      fn + '+' + bf + ' vs ' + sandbox.ITEMS.length);
 } catch (e) { ok(false, 'H5-H6 入库类型断言异常', String(e).slice(0, 80)); }
+
+/* 2026-12-10 内容形态：带货 / 官方教程 从「扣下」改为「标注」，可见可筛但恒不计声量 */
+try {
+  sandbox.S.form = 'all'; sandbox.S.page = 1; sandbox.renderAll();
+  const formCodes = (sandbox.META.contentForms || []).map(f => f.code);
+  ok(/内容形态/.test(els.dChips.innerHTML), 'I1 明细定位条含「内容形态」维度');
+  ok(formCodes.length >= 6 && formCodes.every(c => els.dChips.innerHTML.indexOf('data-v="' + c + '"') >= 0),
+     'I2 内容形态 chip 与配置同源', formCodes.join(','));
+  ok(/ftag/.test(els.cards.innerHTML), 'I3 明细卡渲染内容形态角标');
+  const promoAll = sandbox.ITEMS.filter(x => x.contentForm === 'promo').length;
+  sandbox.S.form = 'promo'; sandbox.S.page = 1; sandbox.renderAll();
+  const promoN = sandbox.filtered().length;
+  ok(promoN === promoAll && promoN > 0, 'I4 带货条目已放行且可筛选（不再扣下）', promoN + '/' + promoAll);
+  ok(sandbox.ITEMS.filter(x => x.isPromo && sandbox.isValidItem(x)).length === 0,
+     'I5 带货条目恒不计入声量');
+  ok(sandbox.ITEMS.every(x => x.contentForm), 'I6 每条都有内容形态标签（含兜底桶）');
+  sandbox.S.form = 'all'; sandbox.S.page = 1; sandbox.renderAll();
+} catch (e) { ok(false, 'I1-I6 内容形态断言异常', String(e).slice(0, 80)); }
+
+/* 2026-12-10 明细分页：每页 50，筛选回第 1 页，分母不随页码变 */
+try {
+  sandbox.S.page = 1; sandbox.renderAll();
+  const total = sandbox.filtered().length;
+  const pc = Math.ceil(total / sandbox.PAGE_SIZE);
+  ok(sandbox.PAGE_SIZE === 50, 'J1 每页条数常量为 50', sandbox.PAGE_SIZE);
+  ok(/pg-btn/.test(els.pagerTop.innerHTML) && /pg-btn/.test(els.pagerBottom.innerHTML),
+     'J2 上下两组分页条都已渲染');
+  ok(els.pagerTop.innerHTML.indexOf('/' + pc + ' 页') >= 0, 'J3 总页数与命中数一致', pc + ' 页');
+  const cardN = (els.cards.innerHTML.match(/class="card(?:"| p0")/g) || []).length;
+  ok(cardN === Math.min(total, 50), 'J4 第 1 页条数 = min(命中数, 50)', cardN + '/' + total);
+  const page1 = els.cards.innerHTML;
+  sandbox.S.page = 2; sandbox.renderCards();
+  ok(els.cards.innerHTML !== page1, 'J5 翻到第 2 页内容不同');
+  const c2 = (els.cards.innerHTML.match(/class="card(?:"| p0")/g) || []).length;
+  ok(c2 <= 50 && c2 > 0, 'J6 第 2 页不超过 50 条', c2);
+  sandbox.S.page = 999; sandbox.renderCards();
+  ok(sandbox.S.page === pc, 'J7 页码越界自动夹回末页', sandbox.S.page + '/' + pc);
+  sandbox.S.page = 1; sandbox.renderAll();
+  const kpiN = (els.kpis.innerHTML.match(/<div class="k-value"[^>]*>(\d+|—)<\/div>/) || [])[1];
+  ok(kpiN === String(sandbox.filtered().length), 'J8 分页不改变 KPI 分母（分母仍是全量筛选结果）', kpiN);
+  // 筛选变化必须回第 1 页：真实走一遍事件委托（点「带货」chip）
+  sandbox.S.form = 'all'; sandbox.S.page = 3;
+  const attrs = { 'data-act': 'dset', 'data-k': 'form', 'data-v': 'promo' };
+  const fakeT = { getAttribute: function (k) { return attrs[k]; } };
+  (listeners.click || []).forEach(function (fn) { fn({ target: { closest: function () { return fakeT; } } }); });
+  ok(sandbox.S.form === 'promo' && sandbox.S.page === 1,
+     'J9 点内容形态 chip 后筛选生效并回第 1 页', 'form=' + sandbox.S.form + ' page=' + sandbox.S.page);
+  sandbox.S.form = 'all'; sandbox.S.page = 1; sandbox.renderAll();
+} catch (e) { ok(false, 'J1-J9 分页断言异常', String(e).slice(0, 80)); }
 
 console.log('\nRUNTIME: ' + pass + ' PASS / ' + fail + ' FAIL');
 process.exit(fail ? 1 : 0);
