@@ -47,6 +47,18 @@ FDM_MARKERS = ["fdm", "ender 3", "k2 plus", "k2 combo", "k2 se", "k2 pro",
                "kobra", "filament", "pla ", "petg", "nozzle", "extruder",
                "cfs", "multicolor 3d printer", "bambu lab a1"]
 
+# 日更召回窗口（天）。原为 3 天，2026-11-24 ~ 12-02 连续三轮采集里
+# `out_of_window` 都是 188 条 —— 论坛是低频长尾，3 天窗口内几乎不会有新帖，
+# 于是每个工作日都「0 条入库」，被误判成采集故障。
+# 放宽到 14 天：论坛帖能被捞到，YouTube 侧靠 seen 差集保证不重复入库。
+# 代价是首轮会补进一批「两周内的老帖」，属预期（这些本就是漏掉的真实反馈）。
+DAILY_WINDOW_DAYS = 14
+
+# 竞品层（YouTube competitorQueries）单独用长窗口。
+# 2026-12-10 实测：口腔竞品 10 条词在 14 天窗内 0/10 有过闸样本，180 天窗内 15 条过闸
+# （迅实 3 / 铼赛 1 / Formlabs 11）——竞品是低频长尾，短窗等于没查。
+COMP_WINDOW_DAYS = 180
+
 # 强制绕过沙箱代理：实测 HTTPS_PROXY=http://127.0.0.1:52097 会 502 / timeout
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -112,7 +124,7 @@ def probe():
         ("youtube", "https://www.googleapis.com/youtube/v3/search?part=snippet&q=halot&key=INVALID"),
         ("bilibili", "https://api.bilibili.com/x/web-interface/search/type?search_type=video&keyword=Halot"),
         ("smzdm_list", "https://www.smzdm.com/fenlei/3ddayinji/"),
-        ("reddit", "https://old.reddit.com/r/resinprinting/new/.rss"),
+        ("reddit", "https://arctic-shift.photon-reddit.com/api/posts/search?subreddit=resinprinting&limit=5"),
         ("github_pages", "https://cruise-ling.github.io/3d-printing-daily/creality-k3.html"),
     ]
     for key, url in checks:
@@ -150,8 +162,12 @@ def probe():
 
 
 def gate_stats():
+    # spec_model_rescue：因命中谱系机型而免掉「字面光固化语境」闸的条数（P0 留痕）。
+    # spam：盗版软件推销 / 招聘求职帖。2026-12-10 起日更也拦（原先只有 _resin_backfill 有）——
+    # 当天日更轮转到 r/ExoCAD，21 条 KEYGEN/TEL 广告直接进池、8 条被算进有效样本。
     return {"no_context": 0, "no_subject": 0, "offtopic": 0, "too_short": 0,
-            "duplicate": 0, "out_of_window": 0, "kept": 0}
+            "duplicate": 0, "out_of_window": 0, "kept": 0, "spec_model_rescue": 0,
+            "spam": 0}
 
 
 YT_MAX_SECONDS = 180
@@ -197,7 +213,6 @@ def collect_youtube(topics, seen, win_start, today, daily, stats, errors, recall
     for t in CFG.get("competitorQueries", []):
         terms.append(("competitor", t))
 
-    published_after = win_start.isoformat() + "T00:00:00Z"
     started = time.time()
     vids, own_vids, comment_hashes = {}, [], set()
 
@@ -216,10 +231,15 @@ def collect_youtube(topics, seen, win_start, today, daily, stats, errors, recall
         if time.time() - started > YT_MAX_SECONDS:
             errors.append({"channel": "youtube", "error": "YouTube 采集超过 180 秒上限，提前收尾"})
             break
+        # 竞品层用长窗口：2026-12-10 实测口腔竞品词在 14 天窗内 10/10 全为 0（近 180 天才有 15 条过闸）。
+        # 机型/品类层仍走日更窗；重复入库由 seen 差集挡住，长窗不会造成重复。
+        term_start = win_start
+        if layer == "competitor":
+            term_start = min(win_start, today - dt.timedelta(days=COMP_WINDOW_DAYS))
         try:
             d = yt_api("search", {"part": "snippet", "q": term, "type": "video",
                                   "order": "date", "maxResults": 25,
-                                  "publishedAfter": published_after}, api_key)
+                                  "publishedAfter": term_start.isoformat() + "T00:00:00Z"}, api_key)
             quota["units"] += 100
             quota["searches"] += 1
         except Exception as e:
@@ -242,24 +262,31 @@ def collect_youtube(topics, seen, win_start, today, daily, stats, errors, recall
                 stats["duplicate"] += 1
                 continue
             pub = yt_pubdate(sn.get("publishedAt"))
-            if pub < win_start:
+            if pub < term_start:
                 stats["out_of_window"] += 1
                 continue
             low = text.lower()
-            strong = [t for t in RESIN_STRICT if t in low]
-            fdm = [t for t in FDM_MARKERS if t in low]
-            if not strong:
-                stats["no_context"] += 1
-                continue
-            # 命中 FDM 机型词时，必须同时有明确光固化主体，否则判同名异物
-            if fdm and not any(k in low for k in
-                               ("halot", "光固化", "resin printer", "光敏树脂", "resin 3d printer")):
-                stats["offtopic"] += 1
-                continue
             mcode, mname = model_of(text)
             brand = model_brand(text, mcode)
             comps = competitor_hits(text)
             is_own = brand == "creality" or "creality" in low or "halot" in low
+            # P0（2026-12-10）：命中谱系机型即视为技术路线已确认，免「字面光固化语境」闸。
+            # 谱系 59 个机型全部是树脂机（零 FDM），而 SprintRay / RAYSHAPE 等官方标题普遍
+            # 只写 "dental 3D printer"、"Smile Try-In"、"NanoWash"，字面没有 resin/sla/dlp，
+            # 旧闸把 Midas 词 20 条里的 17 条误杀。只放行「机型级」，不放行「品牌级」——
+            # Elegoo / Anycubic / Phrozen 同时做 FDM，品牌命中不能证明技术路线。
+            strong = [t for t in RESIN_STRICT if t in low]
+            if not strong and not mcode:
+                stats["no_context"] += 1
+                continue
+            if not strong and mcode:
+                stats["spec_model_rescue"] += 1
+            # FDM 反噪保留：机型命中也不豁免，防同品牌的 FDM 机型串味
+            fdm = [t for t in FDM_MARKERS if t in low]
+            if fdm and not any(k in low for k in
+                               ("halot", "光固化", "resin printer", "光敏树脂", "resin 3d printer")):
+                stats["offtopic"] += 1
+                continue
             if not brand and not comps and not is_own:
                 stats["no_subject"] += 1
                 continue
@@ -284,6 +311,9 @@ def collect_youtube(topics, seen, win_start, today, daily, stats, errors, recall
                 "channel": "youtube", "channelGroup": "海外视频", "region": "海外",
                 "language": "zh" if re.search(r"[\u4e00-\u9fff]", text) else "en",
                 "model": mcode, "modelName": mname, "brand": brand, "brandCode": brand,
+                # P1（2026-12-10）：命中层级。model = 讲到了谱系里的具体机型；brand = 只提到品牌，
+                # 没落到机型（例：Formlabs 的 "Form Studio 1" 新机不在谱系，只能算品牌命中）。
+                "matchLevel": "model" if mcode else "brand",
                 "isCompetitor": bool(brand) and not RM.is_own_brand(brand),
                 "subjectKind": "own" if RM.is_own_brand(brand) else ("competitor" if brand else "none"),
                 "competitorMentioned": comps,
@@ -392,7 +422,7 @@ def collect_youtube(topics, seen, win_start, today, daily, stats, errors, recall
 
 def collect(months, daily, max_detail, delay):
     today = dt.date.today()
-    win_start = today - dt.timedelta(days=3 if daily else 30 if months <= 1 else 365)
+    win_start = today - dt.timedelta(days=DAILY_WINDOW_DAYS if daily else 30 if months <= 1 else 365)
     mode = "daily" if daily else "backfill"
     stats = gate_stats()
     seen = load_seen()
@@ -505,10 +535,19 @@ def collect(months, daily, max_detail, delay):
     adapter_ctx = {"daily": daily, "win_start": win_start, "today": today,
                    "stats": stats, "seen": seen, "topics": topics, "delay": delay,
                    "model_of": model_of, "competitor_hits": competitor_hits}
-    for mod_name in ("_resin_bili", "_resin_smzdm", "_resin_reddit"):
+    for mod_name in ("_resin_bili", "_resin_smzdm", "_resin_reddit", "_resin_news"):
         try:
             mod = __import__(mod_name)
-            rc, er = mod.collect(CFG, adapter_ctx)
+            # 适配器签名不一致：bili / smzdm 返回 (recall, errors)，
+            # reddit 返回 (items, recall, errors) 且自己已把 items 写进 topics。
+            # 原先一律按两元组解包，reddit 每天都抛
+            # 「ValueError: too many values to unpack (expected 2)」，
+            # 于是 errors[] 里长期挂着一条真实故障掩盖其他异常（2026-12-03 修）。
+            ret = mod.collect(CFG, adapter_ctx)
+            if isinstance(ret, tuple) and len(ret) == 3:
+                _ignored_items, rc, er = ret
+            else:
+                rc, er = ret
             recall.extend(rc or [])
             errors.extend(er or [])
         except Exception as e:
@@ -593,6 +632,7 @@ def collect(months, daily, max_detail, delay):
             "mode": mode,
             "windowStart": win_start.isoformat(),
             "windowEnd": today.isoformat(),
+            "windowDays": (today - win_start).days,
             "months": months,
             "generatedAt": dt.datetime.now().isoformat(timespec="seconds"),
             "forumDetailFetched": detail_n,

@@ -36,7 +36,26 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 BASE_HOST = "https://www.reddit.com"
-SUBS = ("resinprinting", "Creality", "3Dprinting", "FixMyPrint", "3dprinter", "dentallab")
+# 2026-12-10 扩容：原只有 dentallab 一个口腔子版，通用 5 版与口腔线内容互不相交，
+# 导致口腔竞品在 Reddit 侧几乎无法被捞到。拆成「每轮必拉」与「日更轮转」两组。
+CORE_SUBS = ("resinprinting", "Creality", "3Dprinting", "FixMyPrint", "3dprinter")
+# 口腔线：dentallab 技工所 / exocad 技工所设计软件 / dentalimplants 种植 /
+# orthodontics 正畸 / DentalHygiene 洁牙。实测帖量 2.9 / 7.1 / 0.6 / 25 / 16.7 帖每天。
+DENTAL_SUBS = ("dentallab", "exocad", "dentalimplants", "orthodontics", "DentalHygiene")
+SUBS = CORE_SUBS + DENTAL_SUBS
+
+
+def daily_subs(today, k=2):
+    """日更只轮转 k 个口腔子版。
+
+    5 个板块每轮全打 = 板数 7→10、限流重试概率翻倍，会顶到 MAX_SECONDS 上限；
+    而口腔线帖量本来就低，隔天轮一遍不会有损失。回填（daily=False）仍走全量 SUBS。
+    """
+    n = len(DENTAL_SUBS)
+    off = today.toordinal() % n
+    return tuple(DENTAL_SUBS[(off + i) % n] for i in range(min(k, n)))
+
+
 NS = {"a": "http://www.w3.org/2005/Atom"}
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
@@ -95,6 +114,54 @@ RESIN_RE = _build_resin_re()
 RESIN_STRONG = re.compile(
     r"\bhalot\b|\bpionext\b|\bsla\b|\bmsla\b|\blcd\b|\bdlp\b|"
     r"光固化|树脂|离型膜|料槽|resin\s+(printer|printing|3d)", re.I)
+# 牙科语境 + 打印语境（口腔子版专用闸门）
+# 2026-12-10：只把子版加进来是不够的——口腔子版的帖子大多不提 Creality，也不提竞品品牌，
+# 而是「这款树脂打牙模效果怎样」「氮气固化对透明保持器有用吗」。用通用闸门
+# （必须有自有品牌或口腔竞品）会把它们全判 no_subject。实测 dentallab 拉 21 条、入库 0 条。
+# 所以口腔板块改用「牙科词 + 打印词」双命中，与 _resin_backfill.py 的口径保持一致。
+def _build_dental_ctx_re():
+    cues = [c for c in (RM.load_cfg().get("dentalCues") or []) if c]
+    if not cues:
+        return None
+    return re.compile("|".join(re.escape(c.lower()) for c in cues), re.I)
+
+
+# 职业咨询 / 盗版软件广告：与 _resin_backfill.py 的 JOB_RX / SPAM_RX 同口径。
+# 口腔板块放开闸门后必然带进这类帖（实测 dentallab 5 条里 1 条是「19 岁在技工所怎么升职」），
+# 它们命中「dental + print」但对产品口碑零价值。
+NOISE_POST_RX = re.compile(
+    r"\[for hire\]|\[hiring\]|\bhiring\b|job offer|resume|salary|career advice|"
+    r"looking for (?:a )?job|remote cad designer|how to move up|move up in|career path|"
+    r"keygen|\bcrack\b|\btelegram\b|"
+    r"whatsapp|best price|best offer|@@|dm me|text me|inbox me|for sale|discount code|"
+    r"招聘|求职|简历", re.I)
+
+DENTAL_CTX_RE = _build_dental_ctx_re()
+
+# 盗版软件 / 拉客交易帖（2026-12-10 日更实测 21 条进池、8 条被算进有效样本）。
+# 为什么 NOISE_POST_RX 拦不住：r/exocad 的广告正文常把「TEL @xxx / Telegram」放在第 500 字之后，
+# 而标题只写「I'm interested in this dental software」「Busco ipcase y millbox para intercambiar」。
+# 所以这里补一层**标题级显式征集语**，且不限口腔子版（通用板块同样会渗）。
+SOLICIT_RX = re.compile(
+    r"interested in this .{0,24}software|trading this software|software available for exchange|"
+    r"exchange only|para intercambiar|intercambiar|available if any ?one want|"
+    r"\bbusco\b.{0,40}\b(software|cam|cad|exocad|millbox|ipcase|shera|titan|exoplan)\b|"
+    r"\btel\s*@|@madil|@cadcamsoft|\btrade\b.{0,20}\bdll\b|\bdll\b.{0,20}\btrade\b|"
+    r"\bwts\b|\bwtb\b|激活码|破解版|keygen|"
+    # 联系方式与电商口吻：与 NOISE_POST_RX 同族，但这里**全板块生效**
+    # （回填候选里 23 条「Dental softwares best offer telegram: keinsoft」就是漏在只对口腔子版生效）
+    r"\btelegram\b|whatsapp|@@|dm me|text me|inbox me|discount code|"
+    r"best offer|bulk sale|🦷|installation services?|"
+    r"i offer .{0,30}(?:service|install|software)|"
+    r"for exchanging|exchanging (?:dental|software)|\blooking to trade\b", re.I)
+# 注 1：不要加裸 cracked —— 实测「Elegoo saturn ultra ... build plate is cracked」这类真实硬件反馈会被误杀。
+# 注 2：不要加裸 best price —— 实测 4 条 ELEGOO/ANYCUBIC 评测视频简介里带「best price」促销语，
+#       被误判成广告。促销口吻一律要求同时出现联系方式（telegram/@/dm me）。
+PRINT_CTX_RE = re.compile(
+    r"\bprint(?:er|ing|ed|s)?\b|\bresin\b|\bsla\b|\bmsla\b|\blcd\b|\bdlp\b|"
+    r"\bcuring\b|\bslicer?\b|打印|树脂|光固化|离型膜|料槽", re.I)
+
+
 def _build_dental_cmp_re():
     """口腔线竞品机型/品牌正则（黑格 A2D/A3D + 先临/徕赛/讯实/瑞通）。
 
@@ -142,6 +209,9 @@ TAG_RE = re.compile(r"<[^>]+>")
 
 CH_WINDOW_DAILY = 7
 CH_WINDOW_BACKFILL = 180
+# 口腔子版日更窗：dentallab 实测 2.9 帖/天，7 天窗只有 ~20 帖、过闸 2 条，
+# 靠这个速度永远补不起来。改为 30 天滚动（seen 去重保证不重复入库）。
+CH_WINDOW_DENTAL = 30
 PACE_SECONDS = 8.0
 MAX_SECONDS = 150
 
@@ -308,15 +378,25 @@ def collect(cfg, ctx):
 
     items, recall, errors = [], [], []
     t0 = time.time()
-    for i, sub in enumerate(SUBS):
+    subs = (CORE_SUBS + daily_subs(today)) if daily else SUBS
+    for i, sub in enumerate(subs):
         if time.time() - t0 > MAX_SECONDS:
             errors.append({"channel": "reddit", "sub": sub, "error": "time budget exceeded"})
             break
         if i:
             time.sleep(PACE_SECONDS)
+        # 本板块的入库下限：口腔子版日更放宽到 30 天，其余仍按主窗口。
+        # ⚠️ 只放宽 after_ts 而不放宽这条过滤 = 白拉（实测多拉 123 条全被判 out_of_window）。
+        win_floor = start
+        if daily and sub in DENTAL_SUBS:
+            win_floor = today - dt.timedelta(days=CH_WINDOW_DENTAL)
         after_ts = int(dt.datetime.combine(start, dt.time.min).timestamp())
+        if daily and sub in DENTAL_SUBS:
+            # 口腔板块用 30 天滚动窗，并把单次上限提到 100（7 天窗时 50 够用）
+            after_ts = int(dt.datetime.combine(
+                today - dt.timedelta(days=CH_WINDOW_DENTAL), dt.time.min).timestamp())
         try:
-            rows, meta = _get(sub, 100 if not daily else 50, after_ts)
+            rows, meta = _get(sub, 100 if (not daily or sub in DENTAL_SUBS) else 50, after_ts)
             recall.append({"layer": "reddit/" + meta["source"], "term": "r/" + sub,
                            "posts": len(rows), "topics": meta["http"]})
             if meta.get("fallback"):
@@ -341,19 +421,39 @@ def collect(cfg, ctx):
             low = blob.lower()
             head = low[:500]   # 只看标题+正文开头：品牌出现在长文末尾多为转述，不是本题主体
             cand = "reddit:" + _post_id(r["link"])
-            if not pub or pub < start.isoformat():
+            if not pub or pub < win_floor.isoformat():
                 stats["out_of_window"] += 1
                 continue
-            if not RESIN_RE.search(head) and not SLA_BRAND_RE.search(head):
-                # HALOT / PioNext / LD 系列是光固化专属品牌，命中机型本身即证明语境，
-                # 不必再要求出现 resin 字样（否则「HALOT-X1 Neo review」会被误杀）。
-                stats["no_context"] += 1
+            # 标题级征集语在分支之前判：不管什么子版，这类帖对产品口碑都是零价值，
+            # 而且它们会顶掉真实样本的名额（口腔子版 30 天窗一次只拉 100 条）。
+            if SOLICIT_RX.search(head):
+                stats["spam"] += 1
                 continue
-            own_hit = bool(OWN_RE.search(head))
-            cmp_dental_hit = bool(DENTAL_CMP_RE and DENTAL_CMP_RE.search(head))
-            if not own_hit and not cmp_dental_hit:
-                stats["no_subject"] += 1
-                continue
+            in_dental_sub = sub in DENTAL_SUBS
+            if in_dental_sub:
+                # 口腔子版：牙科词 + 打印词双命中即可，不要求自有品牌/竞品品牌
+                if not (DENTAL_CTX_RE and DENTAL_CTX_RE.search(head)):
+                    stats["no_context"] += 1
+                    continue
+                if not PRINT_CTX_RE.search(head):
+                    stats["no_context"] += 1
+                    continue
+                if NOISE_POST_RX.search(head):
+                    stats["offtopic"] += 1
+                    continue
+                own_hit = bool(OWN_RE.search(head))
+                cmp_dental_hit = bool(DENTAL_CMP_RE and DENTAL_CMP_RE.search(head))
+            else:
+                if not RESIN_RE.search(head) and not SLA_BRAND_RE.search(head):
+                    # HALOT / PioNext / LD 系列是光固化专属品牌，命中机型本身即证明语境，
+                    # 不必再要求出现 resin 字样（否则「HALOT-X1 Neo review」会被误杀）。
+                    stats["no_context"] += 1
+                    continue
+                own_hit = bool(OWN_RE.search(head))
+                cmp_dental_hit = bool(DENTAL_CMP_RE and DENTAL_CMP_RE.search(head))
+                if not own_hit and not cmp_dental_hit:
+                    stats["no_subject"] += 1
+                    continue
             if FDM_RE.search(head) and not RESIN_STRONG.search(head):
                 # 原依据是「未命中我方品牌」——但品牌名太宽（Creality K1 也命中），
                 # 改为要求强光固化信号，纯 FDM 帖一律剔除。
@@ -394,7 +494,8 @@ def collect(cfg, ctx):
                 "batchKind": "daily" if daily else "backfill",
                 "contentKind": "图文",
                 "needsReview": True,
-                "gate": {"context": True, "subject": True, "offtopic": False,
+                "gate": {"context": True, "subject": bool(own_hit or cmp_dental_hit),
+                         "offtopic": False, "dentalCtx": in_dental_sub,
                          "own": own_hit, "competitors": comps,
                          "dentalCompetitor": cmp_dental_hit,
                          "model": mcode},
