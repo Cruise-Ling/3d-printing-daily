@@ -138,6 +138,21 @@ NOISE_POST_RX = re.compile(
 
 DENTAL_CTX_RE = _build_dental_ctx_re()
 
+# 患者问诊 / 学术问卷 / 诊室招租（2026-12-10 三轮加，全板块生效）。
+# 为什么需要单独一条：这类帖天然命中「dental + print」双词闸门，但讲的不是设备。
+# 实测口腔子版 360 天回填残留的 39 条里，「我牙疼要不要种牙」「本科论文问卷」
+# 「迪拜牙科诊室招租」「Trade」占 10 条，且全部被算进了有效样本分母。
+# 口径纪律：入库样本必须是「设备/材料的使用反馈」，患者诊疗咨询与学术问卷不是。
+PATIENT_RX = re.compile(
+    r"sleep apnea|snoring|qualify for (?:full arch|implants?)|implant process actually|"
+    r"my teeth|tooth hurts|dentist said|wisdom teeth|root canal|have cavities|"
+    # 问卷只认「学生论文 / 校级调研」：裸 survey 会误杀
+    # 「Resin 3D printing survey: safety practices」「如何处置废 IPA（小型调研）」
+    # 这类真正有价值的行业安全实践讨论（2026-12-10 回归实测误杀 3 条）。
+    r"student survey|college thesis|\[research\]|university survey|academic survey|"
+    r"room for rent|space for rent|clinic for sale|"
+    r"^\s*trade\s*$", re.I)
+
 # 盗版软件 / 拉客交易帖（2026-12-10 日更实测 21 条进池、8 条被算进有效样本）。
 # 为什么 NOISE_POST_RX 拦不住：r/exocad 的广告正文常把「TEL @xxx / Telegram」放在第 500 字之后，
 # 而标题只写「I'm interested in this dental software」「Busco ipcase y millbox para intercambiar」。
@@ -428,6 +443,11 @@ def collect(cfg, ctx):
             # 而且它们会顶掉真实样本的名额（口腔子版 30 天窗一次只拉 100 条）。
             if SOLICIT_RX.search(head):
                 stats["spam"] += 1
+                continue
+            # 患者问诊 / 学术问卷 / 招租：与征集语同理，全板块先判，
+            # 它们能过「牙科词+打印词」闸门但内容与设备无关。
+            if PATIENT_RX.search(head):
+                stats["patient_off"] += 1
                 continue
             in_dental_sub = sub in DENTAL_SUBS
             if in_dental_sub:

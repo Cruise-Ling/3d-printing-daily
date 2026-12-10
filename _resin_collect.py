@@ -165,9 +165,11 @@ def gate_stats():
     # spec_model_rescue：因命中谱系机型而免掉「字面光固化语境」闸的条数（P0 留痕）。
     # spam：盗版软件推销 / 招聘求职帖。2026-12-10 起日更也拦（原先只有 _resin_backfill 有）——
     # 当天日更轮转到 r/ExoCAD，21 条 KEYGEN/TEL 广告直接进池、8 条被算进有效样本。
+    # tech_off：媒体层「明确非光固化技术路线」剔除数（SLS/SLM/激光/扫描仪），2026-12-10 加。
+    # patient_off：患者诊疗咨询 / 学术问卷 / 招租帖剔除数，2026-12-10 加。
     return {"no_context": 0, "no_subject": 0, "offtopic": 0, "too_short": 0,
             "duplicate": 0, "out_of_window": 0, "kept": 0, "spec_model_rescue": 0,
-            "spam": 0}
+            "spam": 0, "tech_off": 0, "patient_off": 0}
 
 
 YT_MAX_SECONDS = 180
@@ -187,7 +189,8 @@ def yt_pubdate(s):
         return dt.date.today()
 
 
-def collect_youtube(topics, seen, win_start, today, daily, stats, errors, recall, quota, delay):
+def collect_youtube(topics, seen, win_start, today, daily, stats, errors, recall, quota, delay,
+                    only=None):
     """YouTube Data API v3：视频（标题+简介）与公开评论，走与论坛相同的五道闸门。
 
     quota 纪律：search.list 每次 100 units，videos.list / commentThreads.list 每次 1 unit，
@@ -212,6 +215,13 @@ def collect_youtube(topics, seen, win_start, today, daily, stats, errors, recall
         terms.append(("category", t))
     for t in CFG.get("competitorQueries", []):
         terms.append(("competitor", t))
+    # 定向补采（2026-12-10）：--yt-only 指定品牌关键词时只跑匹配的查询，
+    # 用于新入谱系品牌的一次性回填——29 个竞品词全跑会撞 180 秒上限并白耗配额。
+    if only:
+        keep = [t for t in terms if any(k.lower() in t[1].lower() for k in only)]
+        dropped = len(terms) - len(keep)
+        terms = keep
+        print("[YOUTUBE] --yt-only 生效：%d 个查询 → %d（跳过 %d）" % (len(keep) + dropped, len(keep), dropped))
 
     started = time.time()
     vids, own_vids, comment_hashes = {}, [], set()
@@ -420,7 +430,7 @@ def collect_youtube(topics, seen, win_start, today, daily, stats, errors, recall
         json.dump(ev_index, f, ensure_ascii=False, indent=2)
 
 
-def collect(months, daily, max_detail, delay):
+def collect(months, daily, max_detail, delay, yt_only=None, skip_forum=False):
     today = dt.date.today()
     win_start = today - dt.timedelta(days=DAILY_WINDOW_DAYS if daily else 30 if months <= 1 else 365)
     mode = "daily" if daily else "backfill"
@@ -431,7 +441,7 @@ def collect(months, daily, max_detail, delay):
     recall = []
 
     all_terms = []
-    for layer, terms in CFG["queries"].items():
+    for layer, terms in ([] if skip_forum else CFG["queries"].items()):
         # 日更裁剪：8 个场景词在论坛侧几乎必然 429（11-12 实测 8/8），
         # 留给 L2/L3 全量批次，避免每天制造 8 条限流错误并拖长日更链。
         use = terms
@@ -528,7 +538,8 @@ def collect(months, daily, max_detail, delay):
 
     # YouTube 通道（2026-11-12 B2 接入）：与论坛共用五道闸门，quota 单独记账
     quota = {"units": 0, "searches": 0, "stat_calls": 0, "comment_calls": 0}
-    collect_youtube(topics, seen, win_start, today, daily, stats, errors, recall, quota, delay)
+    collect_youtube(topics, seen, win_start, today, daily, stats, errors, recall, quota, delay,
+                    only=yt_only)
 
     # 国内通道（2026-11-13 E 批接入）：B站 + 什么值得买。
     # 两个适配器都只往 topics 里写候选条目，不判情感；任何异常只记 errors 不中断主流程。
@@ -670,11 +681,16 @@ def main():
     ap.add_argument("--months", type=int, default=12)
     ap.add_argument("--max-detail", type=int, default=45)
     ap.add_argument("--delay", type=float, default=0.25)
+    ap.add_argument("--yt-only", default="",
+                    help="只看匹配这些关键词的 YouTube 查询（逗号分隔），用于新品牌定向回填")
+    ap.add_argument("--skip-forum", action="store_true", help="跳过论坛层，只跑 YouTube")
     a = ap.parse_args()
+    yt_only = [s.strip() for s in a.yt_only.split(",") if s.strip()]
     if a.probe:
         probe()
     elif a.backfill or a.daily:
-        collect(a.months, a.daily, a.max_detail, a.delay)
+        collect(a.months, a.daily, a.max_detail, a.delay,
+                yt_only=yt_only or None, skip_forum=a.skip_forum)
     else:
         ap.print_help()
         sys.exit(1)
