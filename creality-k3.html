@@ -394,11 +394,11 @@ select { background:#0d1117; border:1px solid #21262d; color:#e6edf3; font-size:
     <a class="nav-item" href="3d_printer_brands_v2.html"><span class="nav-icon">🏭</span>品牌总览</a>
     <a class="nav-item" href="user-complaints.html"><span class="nav-icon">💬</span>用户反馈</a>
     <a class="nav-item sub active" href="creality-k3.html"><span class="nav-icon">🖨️</span>K3 专栏<span style="margin-left:auto;font-size:10px;color:#6e7681;font-variant-numeric:tabular-nums">586</span></a>
-    <a class="nav-item sub " href="creality-mbox.html"><span class="nav-icon">📦</span>mBox 专栏<span style="margin-left:auto;font-size:10px;color:#6e7681;font-variant-numeric:tabular-nums">57</span></a>
-    <a class="nav-item sub " href="software-columns.html"><span class="nav-icon">🧩</span>软件专栏<span style="margin-left:auto;font-size:10px;color:#6e7681;font-variant-numeric:tabular-nums">223</span></a>
-    <a class="nav-item sub " href="fullcolor-columns.html"><span class="nav-icon">🎨</span>全彩专栏<span style="margin-left:auto;font-size:10px;color:#6e7681;font-variant-numeric:tabular-nums">63</span></a>
-    <a class="nav-item sub " href="bambu-h3c.html"><span class="nav-icon">🎋</span>H3C 专栏<span style="margin-left:auto;font-size:10px;color:#6e7681;font-variant-numeric:tabular-nums">349</span></a>
-    <a class="nav-item sub " href="resin-line.html"><span class="nav-icon">💧</span>光固化专栏<span style="margin-left:auto;font-size:10px;color:#6e7681;font-variant-numeric:tabular-nums">1459</span></a>
+    <a class="nav-item sub " href="creality-mbox.html"><span class="nav-icon">📦</span>mBox 专栏<span style="margin-left:auto;font-size:10px;color:#6e7681;font-variant-numeric:tabular-nums">70</span></a>
+    <a class="nav-item sub " href="software-columns.html"><span class="nav-icon">🧩</span>软件专栏<span style="margin-left:auto;font-size:10px;color:#6e7681;font-variant-numeric:tabular-nums">627</span></a>
+    <a class="nav-item sub " href="fullcolor-columns.html"><span class="nav-icon">🎨</span>全彩专栏<span style="margin-left:auto;font-size:10px;color:#6e7681;font-variant-numeric:tabular-nums">73</span></a>
+    <a class="nav-item sub " href="bambu-h3c.html"><span class="nav-icon">🎋</span>H3C 专栏<span style="margin-left:auto;font-size:10px;color:#6e7681;font-variant-numeric:tabular-nums">354</span></a>
+    <a class="nav-item sub " href="resin-line.html"><span class="nav-icon">💧</span>光固化专栏<span style="margin-left:auto;font-size:10px;color:#6e7681;font-variant-numeric:tabular-nums">1495</span></a>
     <a class="nav-item" href="slicing-params.html"><span class="nav-icon">⚙️</span>切片参数速查</a>
   </div>
   <div class="sidebar-footer">
@@ -469,7 +469,7 @@ const K3_FEEDBACK_DATA = {
   model: "Creality K3",
   updated: "2026-12-11",
   updatedAt: "2026-11-06 10:50",
-  fetchedAt: "2026-12-10 09:30",
+  fetchedAt: "2026-12-11 09:42",
   note: "样本含三类载体：视频（YouTube / B站）· 图文（帖文 / 文章 / 媒体）· 评价（视频评论 / 帖子回复）。评价类已过审核闸门，仅保留「有效 / 泛讨论」两档；语义字段为规则自动标注，卡片上标「自动标注」，人工复核前请勿直接作为结论口径。2026-11-06 起剔除原第三方协作总线投喂内容，X / 抖音 / 小红书 三渠道不再收录（共剔除 9 条）。",
   audit: {"at": "2026-10-19", "dropped": 167, "droppedOffTopic": 156, "droppedNoInfo": 11, "ruleVersion": "2026-10-19", "note": "无效评价已在采集阶段剔除，不进入页面"},
   // 信源声明（口径单一来源：_col_channels.py）。只放「声明了哪些源」与「Reddit 通道通不通」，
@@ -1107,16 +1107,16 @@ const GROUP_ORDER = ["cnCommunity","cnEcom","cnMedia","overseaDirect","overseaVi
 const CHANNEL_MATRIX = [
   { site:"什么值得买",          group:"cnCommunity",   method:"auto",   state:"ok",      re:/什么值得买|smzdm/i,                                        note:"归并帖：一帖承载多条，不可当独立来源计数" },
   { site:"B 站",               group:"cnCommunity",   method:"auto",   state:"ok",      re:/B\s?站|bilibili/i,                                        note:"search/all/v2 已接入（2026-10-14）· 日更候选 10 条实测视频；接口结果有波动，同一关键词两次请求条数可能不同" },
-  { site:"小红书",              group:"cnCommunity",   method:"manual", state:"blocked", re:/小红书/i,                                                  note:"SPA 空壳 + x-s 签名 + 登录墙，不可自动；2026-11-06 协作总线下线后已无供料方" },
-  { site:"抖音",               group:"cnCommunity",   method:"manual", state:"blocked", re:/抖音/i,                                                    note:"搜索接口返回空数组，需 a_bogus 签名；2026-11-06 协作总线下线后已无供料方" },
-  { site:"知乎",               group:"cnCommunity",   method:"manual", state:"blocked", re:/知乎/i,                                                    note:"api 400 / 网页 403；2026-11-06 协作总线下线后已无供料方" },
+  { site:"小红书",              group:"cnCommunity",   method:"manual", state:"blocked", re:/小红书/i,                                                  note:"SPA 空壳 + x-s 签名 + 登录墙，我方不可自动；2026-12-12 起由豆包代采，首批回填中" },
+  { site:"抖音",               group:"cnCommunity",   method:"manual", state:"blocked", re:/抖音/i,                                                    note:"搜索接口需 a_bogus 签名，我方不可自动；2026-12-12 起由豆包代采，首批回填中" },
+  { site:"知乎",               group:"cnCommunity",   method:"manual", state:"blocked", re:/知乎/i,                                                    note:"api 400 / 网页 403，我方不可自动；2026-12-12 起由豆包代采，首批回填中" },
   { site:"贴吧",               group:"cnCommunity",   method:"manual", state:"blocked", re:/贴吧/i,                                                    note:"403" },
   { site:"微博",               group:"cnCommunity",   method:"manual", state:"blocked", re:/微博/i,                                                    note:"登录墙" },
   { site:"Chiphell",           group:"cnCommunity",   method:"manual", state:"blocked", re:/Chiphell|Chiphell 论坛/i,                                   note:"2026-10-19 实测：数码版可读但 K3 命中 0；搜索需登录、无 RSS → 不可自动" },
   { site:"京东 / 天猫 / 淘宝",   group:"cnEcom",        method:"manual", state:"blocked", re:/京东|淘宝|天猫|拼多多/,                                      note:"站内评价反爬；K3 为京东独家首发，此处缺口最大" },
   { site:"网易 / 3D打印资源库",  group:"cnMedia",       method:"auto",   state:"ok",      re:/网易|3D打印资源库/i,                                        note:"第三方通稿口径，非用户声量" },
   { site:"Reddit",             group:"overseaDirect", method:"auto",   state:"ok",      re:/Reddit|r\//i,                                              note:"search.rss 已接入（2026-10-14）· 日更候选 21 条；必须限速 ≥6.5s，429 后要退避 20s" },
-  { site:"X (Twitter)",        group:"overseaDirect", method:"manual", state:"blocked", re:/Twitter|\bX\b|推特/i,                                       note:"syndication 仅返回空壳；api v2 需付费 Bearer；2026-11-06 协作总线下线后已无供料方" },
+  { site:"X (Twitter)",        group:"overseaDirect", method:"manual", state:"blocked", re:/Twitter|\bX\b|推特/i,                                       note:"syndication 空壳 + api v2 需付费 Bearer，我方不可自动；2026-12-12 起由豆包代采，首批回填中" },
   { site:"Facebook",           group:"overseaDirect", method:"manual", state:"blocked", re:/Facebook/i,                                                note:"400" },
   { site:"Instagram",          group:"overseaDirect", method:"manual", state:"blocked", re:/Instagram|\bIG\b/i,                                        note:"429 / 登录墙" },
   { site:"YouTube",            group:"overseaVideo",  method:"auto",   state:"ok",      re:/YouTube/i,                                                 note:"Data API v3 已接入（2026-10-15）· 48 条实测视频" },
@@ -1136,7 +1136,7 @@ const CHANNEL_MATRIX = [
 // 若采集链路将来写入 K3_UPDATE_LOG（[{at,add,total,note}]）则以它为准，页面无需再改。
 const K3_UPDATE_LOG = [];
 // 批次备注：仅记录真实发生过的事件，未命中一律回落「常规增量」。
-const K3_BATCH_NOTE = {"2026-10-13": "首批采集 · 存量回填", "2026-10-14": "B 站 / Reddit 接入", "2026-10-15": "YouTube Data API v3 接入", "2026-10-16": "常规增量", "2026-10-19": "接入 B 站 评论 33 条（规则自动标注）", "2026-11-06": "人工投喂 1 条 · 口径修正：剔除 YouTube 零互动投放 178 条", "2026-11-11": "动态条目 13 条入页（不计声量）· 非有效口径闸门统一收口"};
+const K3_BATCH_NOTE = {"2026-10-13": "首批采集 · 存量回填", "2026-10-14": "B 站 / Reddit 接入", "2026-10-15": "YouTube Data API v3 接入", "2026-10-16": "常规增量", "2026-10-19": "接入 B 站 评论 33 条（规则自动标注）", "2026-11-06": "人工投喂 1 条 · 口径修正：剔除 YouTube 零互动投放 178 条", "2026-11-11": "动态条目 13 条入页（不计声量）· 非有效口径闸门统一收口", "2026-12-11": "渠道口径调整：小红书/抖音/知乎/X 改由豆包代采，首批回填中"};
 
 function groupOf(p) {
   p = p || "";
