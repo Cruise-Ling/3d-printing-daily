@@ -116,12 +116,18 @@ check('特性标签显示中文名', store.cardGrid.innerHTML.indexOf('多色与
 toggleTopic('multicolor');
 renderAll();
 clearDate();
-// 问题点同理：数据层有 252 条带 problemPoints，但首页 20 卡可能全为动态档。
-// 先翻到含标签的页（数据按日期倒序，动态档集中在新日期，取中段页）再断言。
-gotoPage(2);
-renderAll();
-const pTags = cnt(store.cardGrid.innerHTML, /class="tag p-tag/g);
-check('问题点标签已渲染', pTags > 0, pTags + ' 个（第2页）');
+// 问题点同理：数据层有多条带 problemPoints，但某些页 20 卡可能全为动态档。
+// 不能绑死第 2 页（数据按日期倒序，动态档集中在最新日期时第 2 页可能恰好无标签），
+// 改为遍历页找第一个含 p-tag 的页再断言，属测试护栏与数据分布对齐。
+let pTags = 0, pPage = 0;
+const totalPagesForPP = Math.ceil(total / 20);
+for (let pp = 1; pp <= totalPagesForPP; pp++) {
+  gotoPage(pp);
+  renderAll();
+  const n = cnt(store.cardGrid.innerHTML, /class="tag p-tag/g);
+  if (n > 0) { pTags = n; pPage = pp; break; }
+}
+check('问题点标签已渲染', pTags > 0, pTags + ' 个（第' + pPage + '页）');
 check('问题点标签可点击跳转', cnt(store.cardGrid.innerHTML, /onclick="setProblem\(/g) === pTags, pTags + ' 个可点');
 
 console.log('\n--- 明细分页（每页 20 条 + 页码下拉） ---');
