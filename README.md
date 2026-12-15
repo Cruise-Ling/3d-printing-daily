@@ -56,6 +56,7 @@
 
 | 日期 Date | 简报 Briefing |
 |-----------|--------------|
+| 2026-12-15 (Tue) | [briefing_20261215.html](briefing_20261215.html) |
 | 2026-12-14 (Mon) | [briefing_20261214.html](briefing_20261214.html) |
 | 2026-12-11 (Fri) | [briefing_20261211.html](briefing_20261211.html) |
 | 2026-12-10 (Thu) | [briefing_20261210.html](briefing_20261210.html) |
