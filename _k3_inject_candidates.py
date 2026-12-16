@@ -44,6 +44,25 @@ ENG = load_engine()
 # ---------------------------------------------------------------- 标注表
 # key = sourceLink；未标注的候选会被跳过并告警（不猜、不自动补）。
 LABELS = {
+    # ========== 2026-12-16 新增（窗口 12-13~12-15）==========
+    # 3 条新候选均为 YouTube K3 视频，另 5 条已在页面幂等跳过。
+    # 均为展示/ sponsorship / 导购对比，无实质用户结论 → 动态档只计声量。
+    "https://www.youtube.com/watch?v=2WYIl8E91z4": dict(
+        sentiment="中性", topics=[], dimensions=[], problems=[],
+        summary="Binky Crafters的Minecraft活体水族箱建造视频，标注由Creality赞助并提及K3多工具头打印机，属赞助内容展示无使用结论。播放1460/评论0。动态档只计声量。",
+        trans="我在现实世界里造了一个Minecraft活体水族箱！感谢Creality赞助本作品，看看K3多工具头3D打印机来升级你的装备。",
+        competitor="", p0=False, kind="动态"),
+    "https://www.youtube.com/watch?v=if0ADJI1B9I": dict(
+        sentiment="中性", topics=[], dimensions=[], problems=[],
+        summary="CoshTech发布的毁灭博士橡皮鸭3D打印短视频，仅注明用K3打印并附模型链接，属成品展示无使用评价。播放1092/点赞10。动态档只计声量。",
+        trans="毁灭博士橡皮鸭3D打印！用Creality K3打印，模型链接见描述。",
+        competitor="", p0=False, kind="动态"),
+    "https://www.youtube.com/watch?v=Nlf3-Yu-OZA": dict(
+        sentiment="中性", topics=["competitor"], dimensions=["竞品对比"],
+        problems=[],
+        summary="3DPrintSOS四机横导购视频，比较H2C/U1/K3/Creator 5谁废料最少并附今日低价链接，属渠道导购内容无用户实测结论。播放3315/点赞60/评论21。动态档只计声量。",
+        trans="Bambu Lab H2C vs Snapmaker U1 vs Creality K3 vs Flashforge Creator 5：谁浪费的耗材最少？",
+        competitor="Bambu Lab H2C, Snapmaker U1, Flashforge Creator 5", p0=False, kind="动态"),
     # ========== 2026-12-15 新增（窗口 12-12~12-14）==========
     # 7 条候选均为 YouTube K3 视频：3 条已在页面幂等跳过；4 条新标注（3 动态 + 1 有效）。
     "https://www.youtube.com/watch?v=HPrDfRPgY-k": dict(
