@@ -44,6 +44,34 @@ ENG = load_engine()
 # ---------------------------------------------------------------- 标注表
 # key = sourceLink；未标注的候选会被跳过并告警（不猜、不自动补）。
 LABELS = {
+    # ========== 2026-12-17 新增（窗口 12-14~12-16）==========
+    # 5 条新候选均为 YouTube 视频：作品展示/开箱/教程/门店导购/俄语新闻综述，
+    # 无实质用户使用结论 → 全部动态档只计声量，不猜 sentiment。
+    "https://www.youtube.com/watch?v=nY1LcgL3txM": dict(
+        sentiment="中性", topics=[], dimensions=[], problems=[],
+        summary="法语频道Atome3D的K3多色雪人作品展示，称羊毛效果雪人用K3打印、废料极少、耗时10小时并给出观感，属成品展示无系统使用结论。播放998/点赞27。动态档只计声量。",
+        trans="Creality K3：多色羊毛效果雪人（打印10小时）。用K3以很少的冲刷废料打印出羊毛质感雪人，10小时打印，来看看效果如何。",
+        competitor="", p0=False, kind="动态"),
+    "https://www.youtube.com/watch?v=VuVAh9TWR6s": dict(
+        sentiment="中性", topics=[], dimensions=[], problems=[],
+        summary="法语频道PabloXplore的K3开箱短片，仅展示收到大包裹与开箱过程，无使用评价。播放1102/点赞16/评论2。动态档只计声量。",
+        trans="我收到一个大包裹!!! Creality K3 开箱。#creality #k3 #3dprinting #imprimante3d",
+        competitor="", p0=False, kind="动态"),
+    "https://www.youtube.com/watch?v=YSIhw0Gwt3w": dict(
+        sentiment="中性", topics=[], dimensions=[], problems=[],
+        summary="频道Off The Build Plate教程短片，演示只用iPhone把MakerWorld模型发送到Creality K3/i8打印，属操作教程无使用评价。播放617/点赞17。动态档只计声量。",
+        trans="只用你的iPhone就能从MakerWorld打印到Creality！K3和i8 #Shorts。在MakerWorld上发现漂亮模型但用的是Creality打印机？",
+        competitor="", p0=False, kind="动态"),
+    "https://www.youtube.com/watch?v=xLxDbmaPRWM": dict(
+        sentiment="中性", topics=[], dimensions=[], problems=[],
+        summary="美国零售商Micro Center门店导购短片，宣布Creality K3多材料打印机到店并附购买链接与更多颜色卖点，属渠道营销物料非用户口碑。播放828/点赞28。动态档只计声量。",
+        trans="Micro Center现在有货！Creality K3多材料3D打印机。更多颜色，更多可能。",
+        competitor="", p0=False, kind="动态"),
+    "https://www.youtube.com/watch?v=Q9xz-tkftLE": dict(
+        sentiment="中性", topics=[], dimensions=[], problems=[],
+        summary="俄语频道3D Makelab行业新闻综述，提及Creality K3在俄罗斯开售、Cura更新、Makerworld打击AI低质模型等话题，属新闻综述无用户实测结论。播放784/点赞17。动态档只计声量。",
+        trans="Makerworld对抗AI，Bambu lab助长怪物创作，SnowPod突破700万订阅。本期话题：Creality K3在俄罗斯开售、Cura更新等。",
+        competitor="Bambu Lab", p0=False, kind="动态"),
     # ========== 2026-12-16 新增（窗口 12-13~12-15）==========
     # 3 条新候选均为 YouTube K3 视频，另 5 条已在页面幂等跳过。
     # 均为展示/ sponsorship / 导购对比，无实质用户结论 → 动态档只计声量。
