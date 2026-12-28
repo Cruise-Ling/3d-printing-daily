@@ -26,6 +26,7 @@ import _col_channels  # noqa: E402  信源口径单一来源（2026-11-23）
 SHELL = os.path.join(ROOT, "_col_shell.html")
 NAVT = os.path.join(ROOT, "_nav.html")
 K3_PAGE = os.path.join(ROOT, "creality-k3.html")
+SPARKX_PAGE = os.path.join(ROOT, "creality-sparkx.html")   # 2026-12-28 SparkX 专栏（_build_sparkx.py 生成）
 H3C_PAGE = os.path.join(ROOT, "bambu-h3c.html")
 INDEX = os.path.join(ROOT, "index.html")
 
@@ -173,9 +174,12 @@ def status_of(delta, stats):
 
 # ---------------------------------------------------------------- 侧栏
 def counts():
-    out = {"k3": 0, "mbox": 0, "sw": 0, "fc": 0, "h3c": 0, "resin": 0}
+    out = {"k3": 0, "mbox": 0, "sw": 0, "fc": 0, "h3c": 0, "resin": 0, "sparkx": 0}
     if os.path.exists(K3_PAGE):
         out["k3"] = len(re.findall(r'\{id:"K3-', read(K3_PAGE)))
+    if os.path.exists(SPARKX_PAGE):
+        # 与 H3C 同构：整页重建，数据是 JSON 形态（"id":"SPX-..."）
+        out["sparkx"] = len(re.findall(r'"id":"SPX-', read(SPARKX_PAGE)))
     if os.path.exists(H3C_PAGE):
         # H3C 页由 _build_h3c.py 生成，数据是 JSON 形态（"id":"H3C-..."），与 K3 的 JS 字面量不同
         out["h3c"] = len(re.findall(r'"id":"H3C-', read(H3C_PAGE)))
@@ -187,7 +191,9 @@ def counts():
         out["fc"] = len(load_json(FC_ITEMS))
     if os.path.exists(RESIN_ITEMS):
         d = load_json(RESIN_ITEMS)
-        out["resin"] = len(d["items"]) if isinstance(d, dict) else len(d)
+        _it = d["items"] if isinstance(d, dict) else d
+        # 与 _build_resin.py 同源：rejected（跨帖重复）不展示，不能算进侧栏条数
+        out["resin"] = len([x for x in _it if (x.get("reviewState") or "released") != "rejected"])
     return out
 
 
@@ -195,12 +201,14 @@ def render_nav(active):
     c = counts()
     nav = read(NAVT)
     nav = nav.replace("__C_K3__", str(c["k3"]))
+    nav = nav.replace("__C_SPARKX__", str(c["sparkx"]))
     nav = nav.replace("__C_MBOX__", str(c["mbox"]))
     nav = nav.replace("__C_SW__", str(c["sw"]))
     nav = nav.replace("__C_FC__", str(c["fc"]))
     nav = nav.replace("__C_H3C__", str(c["h3c"]))
     nav = nav.replace("__C_RESIN__", str(c["resin"]))
     nav = nav.replace("__ON_K3__", "active" if active == "k3" else "")
+    nav = nav.replace("__ON_SPARKX__", "active" if active == "sparkx" else "")
     nav = nav.replace("__ON_MBOX__", "active" if active == "mbox" else "")
     nav = nav.replace("__ON_SW__", "active" if active == "sw" else "")
     nav = nav.replace("__ON_FC__", "active" if active == "fc" else "")
@@ -234,6 +242,9 @@ def _patch_sidebar(path, kind):
 def sync_nav():
     """把六个专栏页与首页的导航同步（只替换侧栏块，其余零改动）。"""
     _patch_sidebar(K3_PAGE, "k3")
+    # 2026-12-28：SparkX 专栏（第 8 页）。页面由 _build_sparkx.py 整页重建，
+    # 但构建器写完会回调 --nav-only，所以这里必须登记，否则新页缺侧栏徽标与高亮。
+    _patch_sidebar(SPARKX_PAGE, "sparkx")
     _patch_sidebar(H3C_PAGE, "h3c")
     _patch_sidebar(OUT_MBOX, "mbox")
     _patch_sidebar(OUT_SW, "sw")
@@ -264,6 +275,10 @@ def sync_nav():
         # 2026-11-04：H3C 专栏同法按位置替换，避免徽标写死后越跑越偏
         h = re.sub(r'(H3C 专栏</span><span class="nav-badge"[^>]*>)[^<]*(</span>)',
                    lambda m: "%s%d 条%s" % (m.group(1), counts()["h3c"], m.group(2)),
+                   h, count=1)
+        # 2026-12-28：SparkX 专栏同法（首页入口已手动补齐，此处按位置替换徽标）
+        h = re.sub(r'(SparkX 专栏</span><span class="nav-badge"[^>]*>)[^<]*(</span>)',
+                   lambda m: "%s%d 条%s" % (m.group(1), counts()["sparkx"], m.group(2)),
                    h, count=1)
         # 2026-11-12 B3：光固化专栏同法（首页入口已在 index.html 补齐，此处按位置替换徽标）
         h = re.sub(r'(光固化专栏</span><span class="nav-badge"[^>]*>)[^<]*(</span>)',

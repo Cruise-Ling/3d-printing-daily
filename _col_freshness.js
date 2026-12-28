@@ -274,6 +274,25 @@ function checkResin() {
   };
 }
 
+/* SparkX 专栏（2026-12-28 首版上线）
+ * P0 只做 365 天回填，日更（10:00 链 Step 4.5）属 P1 —— 所以**不进 results**：
+ * 没有日更产物，套 K3/H3C 的判据它天天 RED，闸门常红之后必然被 --allow 掩盖，
+ * 反倒把真故障一起藏掉。这里只报告「页面在不在、多少条、构建日」，由 noDailyColumns 单独打印。
+ */
+function checkSparkX() {
+  const file = 'creality-sparkx.html';
+  const r = readPage(file, 'const SPARKX_FEEDBACK_DATA = {');
+  if (r.error) return { file, level: 'FAIL', text: r.error };
+  const d = r.data || {};
+  const items = d.items || [];
+  const builtDate = datePart(d.updated);
+  return {
+    file,
+    level: items.length ? 'INFO' : 'FAIL',
+    text: `首版 ${items.length} 条 · 构建日 ${builtDate || '未知'} · 未接日更（10:00 链 Step 4.5 属 P1）`,
+  };
+}
+
 function checkUC() {
   const key = 'uc', file = 'user-complaints.html';
   const r = readPage(file, 'const OVERSEAS_FEEDBACK_DATA = {');
@@ -315,6 +334,8 @@ const GAP_PAGES = [
   { key: 'mbox', name: 'mBox',   file: 'creality-mbox.html',         tok: 'var COL=' },
   { key: 'fc',   name: '全彩',   file: 'fullcolor-columns.html',     tok: 'var COL=' },
   { key: 'resin',name: '光固化',file: 'resin-line.html',            tok: 'var DATA = {' },
+  // 2026-12-28：SparkX 首版未接日更 → noDaily，只显示当日/近 7 日，不计入 GAP: ALERT
+  { key: 'sparkx', name: 'SparkX', file: 'creality-sparkx.html',    tok: 'const SPARKX_FEEDBACK_DATA = {', noDaily: true },
   { key: 'uc',   name: '口碑',   file: 'user-complaints.html',       tok: 'const OVERSEAS_FEEDBACK_DATA = {' },
 ];
 
@@ -361,13 +382,14 @@ function gapReport() {
     const last = Object.keys(byDate).filter(d => d <= TODAY).sort().pop() || '—';
     const recent7 = last7.reduce((a, d) => a + (byDate[d] || 0), 0);
     pages.push({ key: p.key, name: p.name, today: byDate[TODAY] || 0,
-                 recent7, streak, last, error: r.error || null });
+                 recent7, streak, last, noDaily: !!p.noDaily, error: r.error || null });
   }
 
   const zeroPlat = Object.keys(platAll).filter(pl => !platRecent[pl] && pl !== '未知').sort();
   const watchZero = WATCH_PLATFORMS.filter(w =>
     !Object.keys(platRecent).some(pl => pl === w || pl.indexOf(w) === 0));
-  const alerts = pages.filter(x => x.streak >= GAP_THRESHOLD);
+  // noDaily（未接日更的页面）永远 0 新增是设计内，不能算进连续 0 新增告警
+  const alerts = pages.filter(x => !x.noDaily && x.streak >= GAP_THRESHOLD);
   return {
     threshold: GAP_THRESHOLD, window: GAP_WINDOW, days, workdays,
     pages, platRecent, platAll, zeroPlat, watchZero,
@@ -388,7 +410,7 @@ function printGap(g) {
               gapPad('连续0新增', 13) + '最后有新增');
   console.log('-'.repeat(96));
   for (const x of g.pages) {
-    const flag = x.error ? ' (读取失败)' : '';
+    const flag = x.error ? ' (读取失败)' : (x.noDaily ? ' (未接日更，不计告警)' : '');
     console.log(gapPad(x.name, 14) + gapPad(String(x.today), 7) + gapPad(String(x.recent7), 8) +
                 gapPad(String(x.streak) + ' 工作日', 13) + x.last + flag);
   }
@@ -478,6 +500,7 @@ console.log(`VERDICT: ${nRed === 0 ? 'PASS' : 'FAIL'} (RED=${nRed} YELLOW=${nYel
     'creality-k3.html': 'K3', 'bambu-h3c.html': 'H3C',
     'creality-mbox.html': 'mBox', 'software-columns.html': '软件',
     'fullcolor-columns.html': '全彩', 'resin-line.html': '光固化',
+    'creality-sparkx.html': 'SparkX',
   };
   const rows = [];
   for (const [f, label] of Object.entries(FILES)) {
@@ -490,20 +513,36 @@ console.log(`VERDICT: ${nRed === 0 ? 'PASS' : 'FAIL'} (RED=${nRed} YELLOW=${nYel
     const st = rd.status || '?';
     const extra = st === 'blocked'
       ? `自 ${rd.since || '—'} · ${rd.lastOk ? '最近成功 ' + rd.lastOk : '从未成功'}`
-      : '正常';
+      : st === 'partial'
+        ? `Arctic Shift 镜像（非官方、限流敏感）· ${rd.lastOk ? '最近成功 ' + rd.lastOk : '本轮未取到数据'}`
+        : '正常';
     rows.push([label, st, extra]);
   }
   if (!rows.length) return;
   console.log('-'.repeat(96));
   console.log('渠道健康（不参与 VERDICT：通道断是已知现状，不是当日故障）');
   for (const [label, st, extra] of rows) {
-    const mark = st === 'blocked' ? 'WARN' : st === 'ok' ? 'OK  ' : 'FAIL';
+    const mark = st === 'blocked' || st === 'partial' ? 'WARN' : st === 'ok' ? 'OK  ' : 'FAIL';
     console.log(pad(label, 24) + pad(`${mark} ${st}`, 16) + extra);
   }
   const nBlocked = rows.filter(r => r[1] === 'blocked').length;
   if (nBlocked) {
     console.log(pad('Reddit', 24) + pad(`${nBlocked} 页断流`, 16) +
       '页面已标注「未接通 / 断流」，凭据补上后无需改代码');
+  }
+})();
+
+// ---------------------------------------------------------------- 未接日更（2026-12-28）
+// SparkX 首版只做 365 天回填，日更接 Step 4.5 属 P1。放进 results 会天天 RED、
+// 放进 GAP 告警会天天 ALERT，两者都会教会读告警的人「忽略这条」。
+// 这里只如实打印：页面在不在、多少条、构建日 —— 不参与 VERDICT、不计入 GAP。
+(function noDailyColumns() {
+  const rows = [checkSparkX()];
+  if (!rows.length) return;
+  console.log('-'.repeat(96));
+  console.log('未接日更的页面（不参与 VERDICT、不计入 GAP 告警）');
+  for (const r of rows) {
+    console.log(pad(r.file, 24) + pad(r.level === 'FAIL' ? 'FAIL' : 'INFO', 16) + r.text);
   }
 })();
 

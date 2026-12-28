@@ -57,11 +57,13 @@ REDDIT = {
         "mbox": None,
         "fc": "2026-11-10",
         "resin": "2026-12-09",
+        "sparkx": None,
     },
     # 2026-11-23 用户决策：H3C 也要接，与其余五页统一
     "declared": {
         "k3": True, "h3c": True, "sw": True,
         "mbox": True, "fc": True, "resin": True,
+        "sparkx": True,
     },
 }
 
@@ -117,9 +119,23 @@ CHANNELS = {
         "label": "光固化",
         "platforms": [
             "YouTube", "YouTube 评论", "B站", "Reddit",
-            "Creality 官方论坛", "什么值得买",
+            "Creality 官方论坛", "什么值得买", "Google News",
         ],
-        "collector": "_resin_collect.py（forum/youtube/bili/smzdm/reddit）",
+        "collector": "_resin_collect.py（forum/youtube/bili/smzdm/reddit/news）",
+    },
+    # 2026-12-28 新增：SPARKX 系列专栏（第 8 页 · creality-sparkx.html）
+    # 只声明采集器真实接通的源；媒体名来自 Google News RSS 的 source 字段（sourceType=媒体，
+    # 恒不计声量），Reddit 声明但通道当前不可用（页面按三态显示）。
+    "sparkx": {
+        "label": "SparkX",
+        "platforms": [
+            "YouTube", "B站", "Creality 官方论坛", "Reddit",
+            "All3DP", "Notebookcheck", "3D Printing Industry", "3DPrint.com",
+            "3Druck.com", "Tom's Hardware", "PCMag", "CGMagazine",
+            "The Gadgeteer", "How-To Geek", "The Source Magazine",
+            "腾讯新闻",
+        ],
+        "collector": "_sparkx_collect.py --only youtube|bili|forum|news|reddit",
     },
 }
 
